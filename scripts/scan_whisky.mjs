@@ -11,7 +11,6 @@ const DEFAULT_API_URL =
 
 const STORE_LIMIT = 20;
 const GRID_SPACING_KM = 2.0;
-// 위도 1도 ≈ 111km → 2.0km ≈ 0.0180°, 경도 1도(위도 37.5° 기준) ≈ 88.3km → 2.0km ≈ 0.0226°
 const STEP_LAT_2KM = 0.018;
 const STEP_LNG_2KM = 0.0226;
 const MAX_SPLIT_DEPTH = 2;
@@ -22,9 +21,7 @@ const WHISKY_TARGETS = [
   { code: "MACALLAN_110_PROOF", name: "맥캘란 셰리 오크 110 프루프", keywords: ["맥캘란 110", "110 프루프"] },
 ];
 
-// 권역별 바운딩 박스(서울·김포·일산·파주·인천)를 2.0km 간격으로 촘촘히 채우는 격자 생성기
 const COVERAGE_BOXES = [
-  // 서울 전역
   {
     region: "서울",
     zone: "서울전역",
@@ -33,7 +30,6 @@ const COVERAGE_BOXES = [
     minLng: 126.795,
     maxLng: 127.182
   },
-  // 김포 전역 (하성면·통진·양촌·대곶·월곶·장기·운양·마산·구래·사우·풍무·고촌·걸포·북변·감정)
   {
     region: "김포",
     zone: "김포전역",
@@ -42,7 +38,6 @@ const COVERAGE_BOXES = [
     minLng: 126.525,
     maxLng: 126.805
   },
-  // 일산 (고양시 덕양·일산동·일산서)
   {
     region: "일산",
     zone: "일산전역",
@@ -51,7 +46,6 @@ const COVERAGE_BOXES = [
     minLng: 126.715,
     maxLng: 126.915
   },
-  // 파주 주요 권역 (운정·교하·금촌·문산·조리·법원)
   {
     region: "파주",
     zone: "파주전역",
@@ -60,7 +54,6 @@ const COVERAGE_BOXES = [
     minLng: 126.685,
     maxLng: 126.925
   },
-  // 인천 주요 권역 (부평·계양·서구·청라·연수·송도·남동·미추홀)
   {
     region: "인천",
     zone: "인천전역",
@@ -260,4 +253,97 @@ async function main() {
     const batch = queue.splice(0, queue.length);
     const tasks = [];
 
-    for (const cell
+    for (const cell of batch) {
+      const cellKey = `${cell.lat.toFixed(5)}_${cell.lng.toFixed(5)}_d${cell.depth}`;
+      if (visitedKeys.has(cellKey)) continue;
+      visitedKeys.add(cellKey);
+
+      for (const whisky of WHISKY_TARGETS) {
+        tasks.push(async () => {
+          scannedTasks += 1;
+          const res = await fetchInventoryAtPoint(cell, whisky);
+
+          if (res.error) {
+            errorCount += 1;
+          }
+
+          if (res.saturated && cell.depth < MAX_SPLIT_DEPTH) {
+            saturatedSplits += 1;
+            const children = splitCellIntoFour(cell);
+            queue.push(...children);
+          }
+
+          for (const st of res.stores) {
+            let entry = storeMap.get(st.storeId);
+            if (!entry) {
+              entry = {
+                id: st.storeId,
+                name: st.storeName,
+                address: st.address,
+                region: st.region,
+                zone: st.zone,
+                lat: st.lat,
+                lng: st.lng,
+                whiskies: {}
+              };
+              storeMap.set(st.storeId, entry);
+            }
+
+            const prevQty = entry.whiskies[whisky.name] || 0;
+            entry.whiskies[whisky.name] = Math.max(prevQty, st.qty);
+          }
+        });
+      }
+    }
+
+    await runPool(tasks, CONCURRENCY);
+    console.log(
+      `[GRID-2KM] 누적 조회 ${scannedTasks}건 | 포화 4분할 ${saturatedSplits}회 | 분할 대기 ${queue.length}개 | 탐지 매장 ${storeMap.size}곳`
+    );
+  }
+
+  const stores = Array.from(storeMap.values())
+    .map((s) => {
+      const totalQty = Object.values(s.whiskies).reduce((acc, n) => acc + n, 0);
+      const whiskyList = Object.entries(s.whiskies).map(([name, qty]) => ({ name, qty }));
+      return {
+        ...s,
+        totalQty,
+        whiskyList
+      };
+    })
+    .filter((s) => s.totalQty > 0)
+    .sort((a, b) => b.totalQty - a.totalQty);
+
+  const totalBottles = stores.reduce((sum, s) => sum + s.totalQty, 0);
+  const finishedAt = new Date();
+
+  const snapshot = {
+    generatedAt: finishedAt.toISOString(),
+    startedAt: startedAt.toISOString(),
+    scanMode: "ULTRA_2KM_SATURATED_4SPLIT",
+    gridSpacingKm: GRID_SPACING_KM,
+    storeLimit: STORE_LIMIT,
+    maxSplitDepth: MAX_SPLIT_DEPTH,
+    stats: {
+      seedCellCount: seedCells.length,
+      scannedTasks,
+      saturatedSplits,
+      errorCount,
+      storeCount: stores.length,
+      totalBottles
+    },
+    stores
+  };
+
+  const outPath = path.resolve(process.cwd(), "snapshot.json");
+  await fs.writeFile(outPath, JSON.stringify(snapshot, null, 2), "utf8");
+  console.log(
+    `[DONE] snapshot.json 저장 완료 (초기 2.0km 격자 ${seedCells.length}개, 포화 4분할 ${saturatedSplits}회, 매장 ${stores.length}곳, 총 ${totalBottles}병)`
+  );
+}
+
+main().catch((err) => {
+  console.error("[FATAL]", err);
+  process.exit(1);
+});
