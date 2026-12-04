@@ -69,7 +69,6 @@ const REGIONS = [
 
 // 자동 스캔할 위시리스트 (원하는 위스키를 자유롭게 추가/수정하세요)
 const WISHLIST = [
-  { id: 'w_mac18', name: '디앤피)맥캘란쉐리18년700ML', keyword: '맥캘란쉐리18년', itemCode: '', targetPrice: 420000 },
   { id: 'w_mac110', name: '맥캘란셰리오크110프루프', keyword: '맥캘란셰리오크110프루프', itemCode: '', targetPrice: 380000 },
 ];
 
