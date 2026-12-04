@@ -1,5 +1,7 @@
 /**
- * GS25 위스키 재고 초정밀 2.0km 격자 스캔 스크립트 (HTML v11 MCP 프로토콜·포화 4분할 동일 적용)
+ * GS25 위스키 재고 초정밀 2.0km 격자 스캔 스크립트
+ * 대상: 서울·김포·일산·고양·파주·인천 전체
+ * 방식: HTML v11 동일 MCP JSON-RPC + 안전 순차 + 초정밀 2.0km 격자 + 포화 격자 4분할
  * 실행: node scripts/scan_whisky.mjs
  */
 import fs from "node:fs/promises";
@@ -8,7 +10,7 @@ import path from "node:path";
 const MCP_ENDPOINT = process.env.GS25_MCP_ENDPOINT || "https://mcp.aka.page/mcp";
 const GRID_STEP_KM = 2.0;
 const MAX_STORE_LIMIT = 20;
-const STEP_DELAY_MS = 220;
+const STEP_DELAY_MS = 140;
 
 const REGIONS = [
   {
@@ -61,7 +63,7 @@ const REGIONS = [
     group: "ilsan",
     subZone: "일산·고양",
     label: "일산·고양",
-    box: { minLat: 37.620, maxLat: 37.705, minLng: 126.725, maxLng: 126.905 },
+    box: { minLat: 37.595, maxLat: 37.710, minLng: 126.720, maxLng: 126.915 },
     fallbackKeyword: "일산"
   },
   {
@@ -83,14 +85,7 @@ const REGIONS = [
 ];
 
 const DEFAULT_WISHLIST = [
-  { id: "w_mac18", name: "디앤피)맥캘란쉐리18년700ML", keyword: "맥캘란쉐리18년", itemCode: "", enabled: true, targetPrice: 420000 },
   { id: "w_mac110", name: "맥캘란셰리오크110프루프", keyword: "맥캘란셰리오크110프루프", itemCode: "", enabled: true, targetPrice: 380000 },
-  { id: "w_jw_green", name: "조니워커 그린", keyword: "조니워커그린", itemCode: "5000267134710", enabled: true, targetPrice: 75000 },
-  { id: "w_bal_glen", name: "발렌타인 글렌버기 12년", keyword: "발렌타인글렌버기", itemCode: "5000299628423", enabled: true, targetPrice: 65000 },
-  { id: "w_glenl", name: "글렌리벳 12년", keyword: "글렌리벳", itemCode: "", enabled: true, targetPrice: 80000 },
-  { id: "w_bal12", name: "발베니 12년", keyword: "발베니", itemCode: "", enabled: true, targetPrice: 105000 },
-  { id: "w_hibiki", name: "히비키", keyword: "히비키", itemCode: "", enabled: true, targetPrice: 140000 },
-  { id: "w_wt101", name: "와일드터키 101", keyword: "와일드터키101", itemCode: "", enabled: true, targetPrice: 55000 }
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -356,7 +351,7 @@ class McpClient {
         return unwrapToolPayload(rpcRes);
       } catch (err) {
         lastErr = err;
-        if (attempt < retries) await sleep(600 * (attempt + 1));
+        if (attempt < retries) await sleep(500 * (attempt + 1));
       }
     }
     throw lastErr || new Error(`${toolName} 호출 실패`);
@@ -648,7 +643,7 @@ async function main() {
           if (code) w.itemCode = code;
         }
       } catch (_) {}
-      await sleep(150);
+      await sleep(120);
     }
   }
 
@@ -656,6 +651,10 @@ async function main() {
   for (const region of REGIONS) {
     points.push(...generateRegionGridPoints(region, GRID_STEP_KM));
   }
+
+  console.log(
+    `[INIT] 서울·김포·일산·고양·파주·인천 전체 ${GRID_STEP_KM}km 격자 ${points.length}포인트 × 위시리스트 ${wishlist.length}종 안전 순차 스캔 시작`
+  );
 
   const storeMap = {};
   let totalSteps = 0;
@@ -702,7 +701,7 @@ async function main() {
               const subRes = await mcp.checkInventorySmart("gs25", kw, locationQuery, wish.itemCode, MAX_STORE_LIMIT, subCoords);
               ingestIntoStoreMap(storeMap, subRes.payload, wish, { ...point, label: `${point.label} > ${sub.tag}` });
             } catch (_) {}
-            await sleep(160);
+            await sleep(120);
           }
         }
       } catch (err) {
@@ -710,7 +709,7 @@ async function main() {
         console.warn(`[WARN] ${wish.name} @ ${point.label}: ${err?.message || err}`);
       }
 
-      if (totalSteps % 50 === 0) {
+      if (totalSteps % 100 === 0) {
         console.log(
           `[SCAN-2KM] 진행 ${totalSteps}건 | 성공 ${successPoints} | 포화4분할 ${saturatedSplits} | 실패 ${failedPoints} | 탐지매장 ${Object.keys(storeMap).length}`
         );
@@ -726,6 +725,7 @@ async function main() {
     generatedAt: new Date(finishedAt).toISOString(),
     scanMode: "ULTRA_2KM_SATURATED_4SPLIT_MCP_SEQUENTIAL",
     gridStepKm: GRID_STEP_KM,
+    regions: REGIONS.map((r) => r.id),
     stats: {
       totalSteps,
       successPoints,
