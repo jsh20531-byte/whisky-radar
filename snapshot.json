@@ -1,7 +1,7 @@
 {
-  "lastScanAt": 1796355861240,
-  "updatedAt": 1796355861240,
-  "generatedAt": "2026-12-04T03:44:21.240Z",
+  "lastScanAt": 1796361116247,
+  "updatedAt": 1796361116247,
+  "generatedAt": "2026-12-04T05:11:56.247Z",
   "scanMode": "ULTRA_2KM_SATURATED_4SPLIT_MCP_SEQUENTIAL",
   "gridStepKm": 2,
   "regions": [
@@ -19,8 +19,8 @@
     "successPoints": 544,
     "saturatedSplits": 102,
     "failedPoints": 0,
-    "storeCount": 13,
-    "elapsedSec": 494
+    "storeCount": 12,
+    "elapsedSec": 460
   },
   "storeMap": {
     "V3F89": {
@@ -180,27 +180,6 @@
       "isApproxCoord": false,
       "isLiquorSpecial": false,
       "hasWine25": true,
-      "regionId": "seoul_sw",
-      "items": {
-        "w_mac110": {
-          "wishId": "w_mac110",
-          "wishName": "맥캘란셰리오크110프루프",
-          "productName": "맥캘란셰리오크110프루프",
-          "qty": 1,
-          "targetPrice": 380000
-        }
-      }
-    },
-    "V2B69": {
-      "storeCode": "V2B69",
-      "storeName": "마곡LG사이언스점",
-      "address": "서울 강서구 마곡중앙10로 30, 지하1층 (마곡동 770-1, 엘지사이언스파크)",
-      "phone": "07052131660",
-      "lat": 37.563354470130065,
-      "lng": 126.83129011101875,
-      "isApproxCoord": false,
-      "isLiquorSpecial": true,
-      "hasWine25": false,
       "regionId": "seoul_sw",
       "items": {
         "w_mac110": {
