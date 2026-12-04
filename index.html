@@ -1,0 +1,3453 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>위스키 실시간 레이더 v11 (무누락 정밀 스캐너)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0e1626;
+      --panel-2: #141f35;
+      --panel-3: #1b2a47;
+      --border: #253657;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --accent-2: #fbbf24;
+      --green: #10b981;
+      --red: #ef4444;
+      --blue: #38bdf8;
+      --purple: #a78bfa;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: radial-gradient(circle at top right, #13223e 0%, var(--bg) 52%);
+      color: var(--text);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    .app-shell {
+      width: 100%;
+      max-width: 1480px;
+      margin: 0 auto;
+      padding: 14px;
+    }
+
+    .top-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: rgba(14, 22, 38, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 18px;
+      backdrop-filter: blur(10px);
+      margin-bottom: 12px;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 12px;
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(56, 189, 248, 0.16));
+      border: 1px solid rgba(245, 158, 11, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 2px 0 0;
+    }
+
+    .header-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      white-space: nowrap;
+    }
+
+    .status-pill.connected {
+      border-color: rgba(16, 185, 129, 0.45);
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+    }
+
+    .status-pill.disconnected {
+      border-color: rgba(148, 163, 184, 0.35);
+      background: rgba(148, 163, 184, 0.12);
+      color: #cbd5e1;
+    }
+
+    .status-pill.error {
+      border-color: rgba(239, 68, 68, 0.5);
+      background: rgba(239, 68, 68, 0.15);
+      color: #fca5a5;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+      white-space: nowrap;
+    }
+
+    .badge-amber {
+      background: rgba(245, 158, 11, 0.16);
+      color: #fcd34d;
+      border-color: rgba(245, 158, 11, 0.38);
+    }
+
+    .badge-green {
+      background: rgba(16, 185, 129, 0.16);
+      color: #6ee7b7;
+      border-color: rgba(16, 185, 129, 0.38);
+    }
+
+    .badge-blue {
+      background: rgba(56, 189, 248, 0.16);
+      color: #7dd3fc;
+      border-color: rgba(56, 189, 248, 0.38);
+    }
+
+    .badge-purple {
+      background: rgba(167, 139, 250, 0.16);
+      color: #c4b5fd;
+      border-color: rgba(167, 139, 250, 0.38);
+    }
+
+    .badge-red {
+      background: rgba(239, 68, 68, 0.16);
+      color: #fca5a5;
+      border-color: rgba(239, 68, 68, 0.38);
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 13px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .btn:hover:not(:disabled) {
+      background: var(--panel-3);
+      border-color: #3d5685;
+    }
+
+    .btn:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-sm {
+      padding: 5px 9px;
+      font-size: 11px;
+      border-radius: 8px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #f59e0b, #d97706);
+      border-color: #f59e0b;
+      color: #090d16;
+      font-weight: 800;
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: linear-gradient(135deg, #fbbf24, #f59e0b);
+    }
+
+    .btn-green {
+      background: rgba(16, 185, 129, 0.16);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+    }
+
+    .btn-green:hover:not(:disabled) {
+      background: rgba(16, 185, 129, 0.25);
+    }
+
+    .btn-danger {
+      background: rgba(239, 68, 68, 0.16);
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #fca5a5;
+    }
+
+    .btn-danger:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.25);
+    }
+
+    .btn-amber-outline {
+      background: rgba(245, 158, 11, 0.12);
+      border-color: rgba(245, 158, 11, 0.4);
+      color: #fcd34d;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    select {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 9px;
+      padding: 7px 10px;
+      font-size: 12px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    select:focus {
+      border-color: var(--accent);
+    }
+
+    .control-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 14px;
+      margin-bottom: 12px;
+    }
+
+    .control-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .switch-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      cursor: pointer;
+      font-size: 12px;
+      font-weight: 700;
+      user-select: none;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(148, 163, 184, 0.15);
+    }
+
+    .switch-label input {
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    .countdown-pill {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12);
+      border: 1px solid rgba(56, 189, 248, 0.3);
+      color: #7dd3fc;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 1280px) {
+      .summary-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    .summary-card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      cursor: pointer;
+      transition: transform 0.14s ease, border-color 0.15s ease, background 0.15s ease;
+      text-align: left;
+      width: 100%;
+    }
+
+    .summary-card:hover {
+      border-color: #466396;
+      background: var(--panel-2);
+      transform: translateY(-1px);
+    }
+
+    .summary-card.active {
+      border-color: var(--accent);
+      background: linear-gradient(160deg, rgba(245, 158, 11, 0.14), rgba(14, 22, 38, 0.96));
+      box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.25);
+    }
+
+    .sum-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .sum-title {
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .sum-main {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sum-stores {
+      font-size: 18px;
+      font-weight: 800;
+      color: var(--accent-2);
+    }
+
+    .sum-bottles {
+      font-size: 12px;
+      font-weight: 700;
+      color: #6ee7b7;
+    }
+
+    .sum-sub {
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 5px;
+      line-height: 1.35;
+    }
+
+    .progress-box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 14px;
+      margin-bottom: 12px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      border-radius: 999px;
+      background: var(--panel-2);
+      overflow: hidden;
+      margin-top: 8px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #38bdf8, #f59e0b, #10b981);
+      transition: width 0.25s ease;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 400px minmax(0, 1fr);
+      gap: 12px;
+      align-items: start;
+    }
+
+    @media (max-width: 1040px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .sidebar-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .results-col {
+      min-width: 0;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px;
+      min-width: 0;
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .panel-title {
+      font-size: 14px;
+      font-weight: 800;
+      margin: 0;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .search-row {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .search-row input {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .search-results-box {
+      max-height: 250px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .search-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      cursor: pointer;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .search-item:hover {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: var(--panel-3);
+    }
+
+    .search-thumb {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      object-fit: cover;
+      background: var(--panel-3);
+      flex-shrink: 0;
+    }
+
+    .wish-list {
+      max-height: 410px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .wish-card {
+      background: var(--panel-2);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 11px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .wish-card.disabled {
+      opacity: 0.52;
+    }
+
+    .wish-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .wish-check-label {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      min-width: 0;
+      cursor: pointer;
+      font-size: 12.5px;
+      font-weight: 700;
+      flex: 1;
+    }
+
+    .wish-check-label input {
+      accent-color: var(--accent);
+      flex-shrink: 0;
+    }
+
+    .wish-meta {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+    }
+
+    .wish-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding-top: 4px;
+      border-top: 1px dashed rgba(148, 163, 184, 0.15);
+    }
+
+    .mini-input {
+      width: 86px;
+      padding: 4px 6px !important;
+      font-size: 11px !important;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .region-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .region-toggle {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      padding: 7px 9px;
+      border-radius: 9px;
+      background: var(--panel-2);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      cursor: pointer;
+      font-size: 11.5px;
+      font-weight: 600;
+    }
+
+    .region-toggle.checked {
+      border-color: rgba(245, 158, 11, 0.5);
+      background: rgba(245, 158, 11, 0.1);
+    }
+
+    .region-toggle input {
+      accent-color: var(--accent);
+    }
+
+    .pin-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .pin-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(167, 139, 250, 0.15);
+      border: 1px solid rgba(167, 139, 250, 0.35);
+      color: #ddd6fe;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .pin-chip button {
+      background: none;
+      border: none;
+      color: inherit;
+      cursor: pointer;
+      padding: 0;
+      font-size: 12px;
+      line-height: 1;
+    }
+
+    .tab-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .tab-btn {
+      padding: 6px 11px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .tab-btn.active {
+      background: rgba(245, 158, 11, 0.18);
+      border-color: var(--accent);
+      color: #fcd34d;
+    }
+
+    .filter-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+    }
+
+    .store-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .store-card {
+      background: var(--panel-2);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 13px;
+      padding: 12px 14px;
+      transition: border-color 0.15s ease;
+    }
+
+    .store-card:hover {
+      border-color: #3f5b8c;
+    }
+
+    .store-card.multi {
+      border-color: rgba(245, 158, 11, 0.55);
+      background: linear-gradient(155deg, rgba(245, 158, 11, 0.08), var(--panel-2) 55%);
+    }
+
+    .store-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .store-title-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      font-size: 14px;
+      font-weight: 800;
+    }
+
+    .store-addr {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .stock-items {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .stock-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 9px;
+      background: rgba(7, 11, 20, 0.55);
+      border: 1px solid rgba(148, 163, 184, 0.12);
+    }
+
+    .store-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 42px 18px;
+      color: var(--muted);
+      border: 1px dashed rgba(148, 163, 184, 0.25);
+      border-radius: 12px;
+      background: rgba(14, 22, 38, 0.5);
+    }
+
+    .single-box {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .single-form {
+      display: grid;
+      grid-template-columns: 160px minmax(0, 1fr) 150px auto;
+      gap: 8px;
+    }
+
+    @media (max-width: 780px) {
+      .single-form {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    pre.json-view {
+      background: #050811;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 11.5px;
+      line-height: 1.5;
+      color: #cbd5e1;
+      max-height: 360px;
+      overflow: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+    }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 14, 0.78);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 900;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 780px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+    }
+
+    .modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+      margin-bottom: 12px;
+    }
+
+    .toast-stack {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      max-width: min(380px, calc(100vw - 32px));
+    }
+
+    .toast {
+      padding: 10px 13px;
+      border-radius: 11px;
+      font-size: 12px;
+      font-weight: 700;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+    }
+
+    .toast.success {
+      border-color: rgba(16, 185, 129, 0.55);
+      background: rgba(6, 78, 59, 0.92);
+      color: #ecfdf5;
+    }
+
+    .toast.error {
+      border-color: rgba(239, 68, 68, 0.6);
+      background: rgba(127, 29, 29, 0.94);
+      color: #fef2f2;
+    }
+
+    .toast.info {
+      border-color: rgba(56, 189, 248, 0.55);
+      background: rgba(12, 74, 110, 0.92);
+      color: #f0f9ff;
+    }
+
+    .map-panel-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hero-map-section {
+      margin-bottom: 12px;
+      border-color: rgba(245, 158, 11, 0.35);
+      background: linear-gradient(180deg, rgba(14, 22, 38, 0.98), rgba(10, 16, 29, 0.98));
+    }
+
+    .hero-map-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .map-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: 10px;
+      background: var(--panel-2);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      font-size: 11.5px;
+    }
+
+    .map-legend {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+    }
+
+    .legend-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 999px;
+      margin-right: 4px;
+      vertical-align: middle;
+    }
+
+    #radarMap {
+      width: 100%;
+      height: 430px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: #0b1220;
+      z-index: 1;
+    }
+
+    @media (max-width: 640px) {
+      #radarMap {
+        height: 330px;
+      }
+    }
+
+    .radar-pin {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #090d16;
+      background: #10b981;
+      border: 2px solid #ffffff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+      transform: translate(-50%, -50%);
+    }
+
+    .radar-pin.multi {
+      background: #f59e0b;
+      color: #090d16;
+    }
+
+    .radar-pin.liquor {
+      background: #a78bfa;
+      color: #090d16;
+    }
+
+    .leaflet-popup-content-wrapper {
+      background: #0e1626 !important;
+      color: #f1f5f9 !important;
+      border: 1px solid #253657;
+      border-radius: 12px !important;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6) !important;
+    }
+
+    .leaflet-popup-tip {
+      background: #0e1626 !important;
+    }
+
+    .leaflet-popup-content {
+      margin: 11px 13px !important;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      font-size: 12px;
+      line-height: 1.45;
+      min-width: 210px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="top-header">
+      <div class="brand-row">
+        <div class="brand-icon" aria-hidden="true">🥃</div>
+        <div>
+          <h1 class="brand-title">
+            <span>위스키 실시간 레이더 v11</span>
+            <span class="badge badge-amber">서울·김포(하성면 포함)·일산·파주·인천</span>
+          </h1>
+          <p class="brand-sub">위도·경도 격자 무누락 스캐너 · 안전 storeLimit(20) &amp; 포화 격자 4분할 · 실시간 카운팅</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <span id="mcpStatusBadge" class="status-pill disconnected">⚪ MCP 미연결</span>
+        <button type="button" id="btnOpenLogModal" class="btn">⚙️ 연결 / 로그</button>
+      </div>
+    </header>
+
+    <section class="control-bar" aria-label="자동 스캔 및 실행 제어">
+      <div class="control-group">
+        <label class="switch-label" for="chkAutoScan">
+          <input type="checkbox" id="chkAutoScan" />
+          <span>⏱️ 자동 전지역 스캔</span>
+        </label>
+
+        <select id="selScanInterval" aria-label="자동 스캔 주기">
+          <option value="30">30분마다</option>
+          <option value="60" selected>60분(1시간)마다</option>
+          <option value="120">120분(2시간)마다</option>
+        </select>
+
+        <select id="selConcurrency" aria-label="스캔 동시성 속도">
+          <option value="1" selected>1: 안전 (순차 · 안정)</option>
+          <option value="2">2: 빠름 (동시 2)</option>
+        </select>
+
+        <select id="selGridDensity" aria-label="격자 밀도">
+          <option value="3.0" selected>격자: 표준 (3.0km · 빠름)</option>
+          <option value="2.0">격자: 초정밀 (2.0km · 무누락)</option>
+        </select>
+
+        <span id="countdownBadge" class="countdown-pill">자동 스캔 꺼짐</span>
+        <span id="lastScanBadge" class="badge">마지막 스캔: 기록 없음</span>
+      </div>
+
+      <div class="control-group">
+        <button type="button" id="btnStartScan" class="btn btn-primary">🚀 전지역 스캔 시작</button>
+        <button type="button" id="btnStopScan" class="btn btn-danger" disabled>⏹ 중단</button>
+        <button type="button" id="btnRetryFailed" class="btn btn-amber-outline" disabled>🔁 실패 포인트만 재스캔 (0)</button>
+      </div>
+    </section>
+
+    <section id="heroMapSection" class="panel hero-map-section" aria-label="최상단 실시간 재고 지도">
+      <div class="hero-map-head">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <h2 class="panel-title">🗺️ 수도권 재고 현황 지도</h2>
+          <span id="mapSnapshotAgeBadge" class="badge badge-amber">스냅샷: 기록 없음</span>
+          <span id="mapMarkerCountText" class="badge badge-blue">표시 매장 0개</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+          <button type="button" id="btnMapRescanNow" class="btn btn-sm btn-primary">🔄 지금 기준으로 다시 검색</button>
+          <button type="button" id="btnFitMapBounds" class="btn btn-sm btn-amber-outline">🎯 전체 마커 맞춤</button>
+        </div>
+      </div>
+
+      <div class="map-panel-wrap">
+        <div id="radarMap" aria-label="재고 매장 위치 지도"></div>
+        <div class="map-toolbar">
+          <div class="map-legend">
+            <span><i class="legend-dot" style="background:#f59e0b;"></i>멀티보유(2종+)</span>
+            <span><i class="legend-dot" style="background:#a78bfa;"></i>양주/와인특화</span>
+            <span><i class="legend-dot" style="background:#10b981;"></i>재고 보유</span>
+          </div>
+          <span style="font-size:11px;color:var(--muted);">접속 시 직전 스냅샷을 먼저 표시 · 1시간 경과 시 자동 갱신</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="summaryDashboard" class="summary-grid" aria-label="수도권 지역별 재고 요약"></section>
+
+    <section class="progress-box" aria-label="스캔 진행 상태">
+      <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:12px;">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+          <strong id="progressStatusText">대기 중 · 전지역 스캔을 시작해 주세요.</strong>
+          <span id="progressCountText" class="badge">0 / 0</span>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-variant-numeric:tabular-nums;">
+          <span class="badge badge-green" id="statSuccessPoints">성공: 0</span>
+          <span class="badge badge-amber" id="statSaturatedPoints">포화자동분할: 0</span>
+          <span class="badge badge-blue" id="statRetriedPoints">자동재시도: 0</span>
+          <span class="badge badge-red" id="statFailedPoints">실패: 0</span>
+        </div>
+      </div>
+      <div class="progress-track">
+        <div id="progressBarFill" class="progress-fill"></div>
+      </div>
+      <div id="liveDiagText" style="margin-top:8px;font-size:11px;color:var(--muted);word-break:break-all;">
+        진단 대기 중 · 스캔 또는 단일 조회 시 마지막 요청/응답 상태가 여기에 표시됩니다.
+      </div>
+    </section>
+
+    <main class="main-grid">
+      <aside class="sidebar-col">
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">🔍 GS25 상품 검색</h2>
+          </div>
+          <div class="search-row">
+            <input type="text" id="inpProductSearch" placeholder="예: 맥캘란, 조니워커, 발베니, 히비키" />
+            <button type="button" id="btnSearchProducts" class="btn btn-primary">검색</button>
+          </div>
+          <div id="productSearchResults" class="search-results-box">
+            <div style="font-size:11.5px;color:var(--muted);padding:6px 2px;">
+              검색어를 입력하고 상품을 추가해 위시리스트에 담아보세요.
+            </div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">🥃 위시리스트 (<span id="wishCountLabel">0</span>)</h2>
+            <div style="display:flex;gap:5px;">
+              <button type="button" id="btnToggleAllWish" class="btn btn-sm">전체 토글</button>
+              <button type="button" id="btnResetWish" class="btn btn-sm">기본값</button>
+            </div>
+          </div>
+          <div id="wishlistContainer" class="wish-list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">🗺️ 스캔 권역 (<span id="selectedPointCountLabel">0</span>포인트)</h2>
+            <div style="display:flex;gap:5px;">
+              <button type="button" id="btnAllRegions" class="btn btn-sm">전체</button>
+              <button type="button" id="btnClearRegions" class="btn btn-sm">해제</button>
+            </div>
+          </div>
+          <div id="regionToggleGrid" class="region-grid"></div>
+
+          <div style="margin-top:8px;padding-top:8px;border-top:1px solid rgba(148,163,184,0.14);">
+            <div style="font-size:11.5px;font-weight:700;margin-bottom:6px;color:#ddd6fe;">📌 커스텀 매장/거점 핀</div>
+            <div class="search-row" style="margin-bottom:0;">
+              <input type="text" id="inpCustomPin" placeholder="예: 김포하성점, 장기역점" />
+              <button type="button" id="btnAddCustomPin" class="btn btn-sm btn-green">추가</button>
+            </div>
+            <div id="customPinChips" class="pin-chips"></div>
+          </div>
+        </section>
+      </aside>
+
+      <section class="results-col">
+        <div class="panel">
+          <div class="panel-header">
+            <h2 class="panel-title">🏪 실시간 재고 탐지 결과</h2>
+            <div class="tab-row">
+              <button type="button" class="tab-btn active" data-view-tab="store">매장별 보기</button>
+              <button type="button" class="tab-btn" data-view-tab="product">위스키별 보기</button>
+              <button type="button" class="tab-btn" data-view-tab="single">🔎 단일 조회/원본</button>
+            </div>
+          </div>
+
+          <div id="standardFiltersBar" class="filter-toolbar">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+              <span id="activeFilterBadge" class="badge badge-amber">권역: 전체 수도권</span>
+              <span id="resultSummaryBadge" class="badge">0개 매장 · 0병</span>
+            </div>
+
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;">
+              <label class="switch-label" for="chkLiquorOnlyFilter" style="padding:5px 8px;">
+                <input type="checkbox" id="chkLiquorOnlyFilter" />
+                <span>양주/와인특화만</span>
+              </label>
+
+              <input type="text" id="inpResultSearch" placeholder="매장·주소·위스키 검색" style="width:165px;" />
+              <button type="button" id="btnClearResults" class="btn btn-sm btn-danger">결과 초기화</button>
+            </div>
+          </div>
+
+          <div id="resultsContainer" class="store-list"></div>
+
+          <div id="singleLookupPanel" class="single-box" style="display:none;">
+            <div class="single-form">
+              <select id="selSingleService" aria-label="편의점 선택">
+                <option value="gs25">GS25</option>
+                <option value="seveneleven">세븐일레븐</option>
+                <option value="emart24">이마트24</option>
+                <option value="cu">CU</option>
+              </select>
+              <input type="text" id="inpSingleKeyword" placeholder="상품명 또는 키워드 (예: 맥캘란 18년)" />
+              <input type="text" id="inpSingleLocation" placeholder="조회 위치 (예: 하성, 강남)" value="강남" />
+              <div style="display:flex;gap:6px;">
+                <button type="button" id="btnRunSingleLookup" class="btn btn-primary">조회 실행</button>
+                <button type="button" id="btnQuickHealthTest" class="btn btn-green" title="GS25 오감자·강남으로 서버 응답 확인">⚡ 정상작동 테스트</button>
+              </div>
+            </div>
+            <pre id="singleJsonOutput" class="json-view">단일 조회를 실행하면 응답 요약 및 원본 JSON이 여기에 표시됩니다.</pre>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="logModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="logModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h2 id="logModalTitle" class="panel-title">⚙️ MCP 연결 설정 및 통신 로그</h2>
+        <button type="button" id="btnCloseLogModal" class="btn btn-sm">닫기</button>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;">
+        <input type="text" id="inpMcpEndpoint" style="flex:1;min-width:240px;" />
+        <button type="button" id="btnReconnectMcp" class="btn btn-sm btn-green">🔌 연결 테스트</button>
+        <button type="button" id="btnClearLogs" class="btn btn-sm btn-danger">로그 지우기</button>
+      </div>
+
+      <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px;padding:10px;border-radius:10px;background:var(--panel-2);border:1px solid rgba(148,163,184,0.16);">
+        <div style="width:100%;font-size:11.5px;font-weight:700;color:#fcd34d;">☁️ 외부 1시간 자동스캔 스냅샷 JSON URL (선택 · GitHub Actions 등 연동용)</div>
+        <input type="text" id="inpSnapshotUrl" placeholder="예: https://username.github.io/whisky-radar/snapshot.json" style="flex:1;min-width:220px;" />
+        <button type="button" id="btnLoadSnapshotUrl" class="btn btn-sm btn-amber-outline">📥 스냅샷 불러오기</button>
+      </div>
+
+      <pre id="logViewerBox" class="json-view">기록된 로그가 없습니다.</pre>
+    </div>
+  </div>
+
+  <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const REGIONS = [
+        {
+          id: 'seoul_se',
+          group: 'seoul',
+          subZone: '강남·동남권',
+          label: '서울 강남·동남권',
+          box: { minLat: 37.460, maxLat: 37.565, minLng: 126.985, maxLng: 127.170 },
+          fallbackKeyword: '강남'
+        },
+        {
+          id: 'seoul_sw',
+          group: 'seoul',
+          subZone: '강서·서남권',
+          label: '서울 강서·서남권',
+          box: { minLat: 37.450, maxLat: 37.575, minLng: 126.800, maxLng: 126.980 },
+          fallbackKeyword: '영등포'
+        },
+        {
+          id: 'seoul_nw',
+          group: 'seoul',
+          subZone: '도심·서북권',
+          label: '서울 도심·서북권',
+          box: { minLat: 37.520, maxLat: 37.645, minLng: 126.875, maxLng: 127.015 },
+          fallbackKeyword: '마포'
+        },
+        {
+          id: 'seoul_ne',
+          group: 'seoul',
+          subZone: '동북권',
+          label: '서울 동북권',
+          box: { minLat: 37.530, maxLat: 37.680, minLng: 127.015, maxLng: 127.110 },
+          fallbackKeyword: '성수'
+        },
+        {
+          id: 'gimpo',
+          group: 'gimpo',
+          subZone: '김포시(하성면 포함)',
+          label: '김포시 (하성면 포함)',
+          box: { minLat: 37.590, maxLat: 37.730, minLng: 126.535, maxLng: 126.780 },
+          fallbackKeyword: '김포',
+          anchors: [
+            { label: '김포 하성면 중심', queryLocation: '하성', lat: 37.7124, lng: 126.6314 },
+            { label: '김포 장기·운양', queryLocation: '장기동', lat: 37.6480, lng: 126.6780 },
+            { label: '김포 구래·마산', queryLocation: '구래', lat: 37.6462, lng: 126.6254 }
+          ]
+        },
+        {
+          id: 'ilsan',
+          group: 'ilsan',
+          subZone: '일산·고양',
+          label: '일산·고양',
+          box: { minLat: 37.620, maxLat: 37.705, minLng: 126.725, maxLng: 126.905 },
+          fallbackKeyword: '일산'
+        },
+        {
+          id: 'paju',
+          group: 'paju',
+          subZone: '파주시',
+          label: '파주시',
+          box: { minLat: 37.700, maxLat: 37.860, minLng: 126.710, maxLng: 126.810 },
+          fallbackKeyword: '파주'
+        },
+        {
+          id: 'incheon',
+          group: 'incheon',
+          subZone: '인천시',
+          label: '인천시',
+          box: { minLat: 37.380, maxLat: 37.615, minLng: 126.620, maxLng: 126.750 },
+          fallbackKeyword: '인천'
+        }
+      ];
+
+      function generateRegionGridPoints(region, stepKm = 3.0) {
+        if (!region || !region.box) return [];
+        const safeStep = Math.max(1.5, Math.min(5.0, Number(stepKm) || 3.0));
+        const dLat = safeStep / 111.32;
+        const dLng = safeStep / 88.3;
+        const { minLat, maxLat, minLng, maxLng } = region.box;
+        const points = [];
+        let row = 0;
+
+        for (let lat = minLat; lat <= maxLat + dLat * 0.25; lat += dLat) {
+          row++;
+          let col = 0;
+          const clampedLat = Math.min(lat, maxLat);
+          for (let lng = minLng; lng <= maxLng + dLng * 0.25; lng += dLng) {
+            col++;
+            const clampedLng = Math.min(lng, maxLng);
+            points.push({
+              label: `${region.subZone} 격자(${row}-${col})`,
+              queryLocation: region.fallbackKeyword || region.subZone,
+              lat: Number(clampedLat.toFixed(5)),
+              lng: Number(clampedLng.toFixed(5)),
+              stepLat: dLat,
+              stepLng: dLng,
+              isGrid: true,
+              regionId: region.id
+            });
+          }
+        }
+
+        if (Array.isArray(region.anchors)) {
+          for (const anc of region.anchors) {
+            points.push({
+              label: anc.label,
+              queryLocation: anc.queryLocation,
+              lat: anc.lat,
+              lng: anc.lng,
+              stepLat: dLat * 0.8,
+              stepLng: dLng * 0.8,
+              isGrid: true,
+              regionId: region.id
+            });
+          }
+        }
+        return points;
+      }
+
+      const DEFAULT_WISHLIST = [
+        { id: 'w_mac18', name: '디앤피)맥캘란쉐리18년700ML', keyword: '맥캘란쉐리18년', itemCode: '', enabled: true, targetPrice: 420000 },
+        { id: 'w_mac110', name: '맥캘란셰리오크110프루프', keyword: '맥캘란셰리오크110프루프', itemCode: '', enabled: true, targetPrice: 380000 },
+        { id: 'w_jw_green', name: '조니워커 그린', keyword: '조니워커그린', itemCode: '5000267134710', enabled: true, targetPrice: 75000 },
+        { id: 'w_bal_glen', name: '발렌타인 글렌버기 12년', keyword: '발렌타인글렌버기', itemCode: '5000299628423', enabled: true, targetPrice: 65000 },
+        { id: 'w_glenl', name: '글렌리벳 12년', keyword: '글렌리벳', itemCode: '', enabled: true, targetPrice: 80000 },
+        { id: 'w_bal12', name: '발베니 12년', keyword: '발베니', itemCode: '', enabled: true, targetPrice: 105000 },
+        { id: 'w_hibiki', name: '히비키', keyword: '히비키', itemCode: '', enabled: true, targetPrice: 140000 },
+        { id: 'w_wt101', name: '와일드터키 101', keyword: '와일드터키101', itemCode: '', enabled: true, targetPrice: 55000 }
+      ];
+
+      const STORAGE_KEY = 'whisky_radar_v11_initial_state';
+
+      const REGION_FALLBACK_COORDS = {
+        seoul_se: { lat: 37.5045, lng: 127.0490 },
+        seoul_sw: { lat: 37.5260, lng: 126.8960 },
+        seoul_nw: { lat: 37.5665, lng: 126.9500 },
+        seoul_ne: { lat: 37.5950, lng: 127.0600 },
+        gimpo: { lat: 37.6580, lng: 126.6780 },
+        ilsan: { lat: 37.6695, lng: 126.7734 },
+        paju: { lat: 37.7350, lng: 126.7580 },
+        incheon: { lat: 37.4950, lng: 126.6850 }
+      };
+
+      let radarMap = null;
+      let radarMarkersLayer = null;
+      let markerByStoreCode = {};
+
+      const state = {
+        endpoint: 'https://mcp.aka.page/mcp',
+        snapshotUrl: '',
+        sessionId: null,
+        connected: false,
+        lastConnState: 'disconnected',
+        toolSchemas: {},
+        blockedInvKeys: [],
+        maxStoreLimit: 20,
+        gridStepKm: 3.0,
+        reqId: 1,
+        wishlist: cloneData(DEFAULT_WISHLIST),
+        selectedRegionIds: ['seoul_se', 'seoul_sw', 'seoul_nw', 'seoul_ne', 'gimpo'],
+        customPins: ['김포하성점'],
+        autoScan: true,
+        intervalMin: 60,
+        concurrency: 1,
+        nextScanAt: null,
+        lastScanAt: null,
+        scanning: false,
+        stopRequested: false,
+        viewTab: 'store',
+        regionFilter: 'all',
+        liquorOnly: false,
+        searchText: '',
+        storeMap: {},
+        failedTasks: [],
+        stats: {
+          totalSteps: 0,
+          doneSteps: 0,
+          successPoints: 0,
+          saturatedSplits: 0,
+          retriedPoints: 0,
+          failedPoints: 0,
+          currentLabel: '대기 중 · 전지역 스캔을 시작해 주세요.'
+        },
+        logs: []
+      };
+
+      function cloneData(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function sleep(ms) {
+        return new Promise((resolve) => setTimeout(resolve, ms));
+      }
+
+      function fmtWon(num) {
+        const n = Number(num);
+        if (!Number.isFinite(n) || n <= 0) return '0원';
+        return `${Math.round(n).toLocaleString('ko-KR')}원`;
+      }
+
+      function fmtTime(ts) {
+        if (!ts) return '기록 없음';
+        const d = new Date(ts);
+        if (Number.isNaN(d.getTime())) return '기록 없음';
+        return d.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
+
+      function fmtRelativeAge(ts) {
+        if (!ts) return '스캔 기록 없음';
+        const diffSec = Math.max(0, Math.floor((Date.now() - Number(ts)) / 1000));
+        if (diffSec < 60) return '방금 전';
+        const diffMin = Math.floor(diffSec / 60);
+        if (diffMin < 60) return `${diffMin}분 전`;
+        const hrs = Math.floor(diffMin / 60);
+        const remMin = diffMin % 60;
+        return remMin > 0 ? `${hrs}시간 ${remMin}분 전` : `${hrs}시간 전`;
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function showToast(message, type = 'info') {
+        const stack = document.getElementById('toastStack');
+        if (!stack) return;
+        const el = document.createElement('div');
+        el.className = `toast ${type}`;
+        el.textContent = message;
+        stack.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(6px)';
+          el.style.transition = 'all 0.2s ease';
+          setTimeout(() => el.remove(), 220);
+        }, 3200);
+      }
+
+      function addLog(tag, payload) {
+        const line = `[${fmtTime(Date.now())}] [${tag}] ${
+          typeof payload === 'string' ? payload : JSON.stringify(payload, null, 2)
+        }`;
+        state.logs.unshift(line);
+        if (state.logs.length > 250) {
+          state.logs.length = 250;
+        }
+        renderLogModal();
+      }
+
+      function setLiveDiag(text, isError = false) {
+        const el = document.getElementById('liveDiagText');
+        if (!el) return;
+        el.textContent = text;
+        el.style.color = isError ? '#fca5a5' : '#94a3b8';
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({
+              endpoint: state.endpoint,
+              snapshotUrl: state.snapshotUrl,
+              wishlist: state.wishlist,
+              selectedRegionIds: state.selectedRegionIds,
+              customPins: state.customPins,
+              autoScan: state.autoScan,
+              intervalMin: state.intervalMin,
+              concurrency: state.concurrency,
+              gridStepKm: state.gridStepKm,
+              lastScanAt: state.lastScanAt,
+              storeMap: state.storeMap
+            })
+          );
+        } catch (err) {
+          addLog('STORAGE_WARN', err.message || String(err));
+        }
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const saved = JSON.parse(raw);
+          if (saved.endpoint) state.endpoint = String(saved.endpoint);
+          if (typeof saved.snapshotUrl === 'string') state.snapshotUrl = saved.snapshotUrl.trim();
+          if (Array.isArray(saved.wishlist) && saved.wishlist.length > 0) {
+            state.wishlist = saved.wishlist.map((w, idx) => ({
+              id: String(w.id || `w_${idx}`),
+              name: String(w.name || w.keyword || '위스키'),
+              keyword: String(w.keyword || w.name || '위스키'),
+              itemCode: String(w.itemCode || ''),
+              enabled: w.enabled !== false,
+              targetPrice: Number.isFinite(Number(w.targetPrice)) && Number(w.targetPrice) > 0 ? Math.round(Number(w.targetPrice)) : null
+            }));
+          }
+          if (Array.isArray(saved.selectedRegionIds)) {
+            state.selectedRegionIds = saved.selectedRegionIds.filter((id) => REGIONS.some((r) => r.id === id));
+          }
+          if (Array.isArray(saved.customPins)) {
+            state.customPins = saved.customPins.map((p) => String(p).trim()).filter(Boolean);
+          }
+          if (typeof saved.autoScan === 'boolean') state.autoScan = saved.autoScan;
+          if ([30, 60, 120].includes(Number(saved.intervalMin))) state.intervalMin = Number(saved.intervalMin);
+          if ([1, 2].includes(Number(saved.concurrency))) state.concurrency = Number(saved.concurrency);
+          if ([2.0, 3.0].includes(Number(saved.gridStepKm))) state.gridStepKm = Number(saved.gridStepKm);
+          if (saved.lastScanAt) state.lastScanAt = Number(saved.lastScanAt);
+          if (saved.storeMap && typeof saved.storeMap === 'object') state.storeMap = saved.storeMap;
+        } catch (err) {
+          addLog('LOAD_ERR', err.message || String(err));
+        }
+      }
+
+      function cleanProductName(raw) {
+        if (!raw) return '';
+        return String(raw)
+          .replace(/^[^)\]]*[\)\]]\s*/g, '')
+          .replace(/^(특화|기획|한정|행사|신상|단독|GS25|GS|PB|디앤피)\s*[\)\]\-:]?\s*/gi, '')
+          .replace(/[\[\(][^\]\)]*[\]\)]/g, ' ')
+          .replace(/\b\d+(\.\d+)?\s*(ml|mL|ML|l|L|도|%)\b/gi, ' ')
+          .replace(/\d+(ml|ML|L)/gi, ' ')
+          .replace(/[^\w가-힣\s]/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+      }
+
+      function buildSafeKeyword(wishOrText) {
+        if (typeof wishOrText === 'string') {
+          const cleaned = cleanProductName(wishOrText) || wishOrText.replace(/[^\w가-힣\s]/g, ' ').trim();
+          return cleaned.length > 0 ? cleaned.slice(0, 40) : '위스키';
+        }
+        const candidates = [
+          wishOrText?.keyword,
+          cleanProductName(wishOrText?.name),
+          cleanProductName(wishOrText?.keyword),
+          wishOrText?.name
+        ];
+        for (const c of candidates) {
+          if (typeof c === 'string') {
+            const trimmed = c.replace(/[^\w가-힣\s]/g, ' ').replace(/\s+/g, ' ').trim();
+            if (trimmed.length > 0) return trimmed.slice(0, 40);
+          }
+        }
+        return '위스키';
+      }
+
+      function setConnectionStatus(mode, labelText) {
+        state.lastConnState = mode;
+        state.connected = mode === 'connected';
+        const badge = document.getElementById('mcpStatusBadge');
+        if (!badge) return;
+        badge.className = `status-pill ${mode}`;
+        if (mode === 'connected') {
+          badge.textContent = labelText || '🟢 MCP 연결됨';
+        } else if (mode === 'error') {
+          badge.textContent = labelText || '🔴 연결 실패';
+        } else {
+          badge.textContent = labelText || '⚪ MCP 미연결';
+        }
+      }
+
+      function parseMcpResponseBody(rawText) {
+        const trimmed = String(rawText || '').trim();
+        if (!trimmed) return {};
+        try {
+          return JSON.parse(trimmed);
+        } catch (_) {
+          const lines = trimmed.split(/\r?\n/);
+          let lastParsed = null;
+          for (const line of lines) {
+            if (line.startsWith('data:')) {
+              const jsonPart = line.slice(5).trim();
+              if (!jsonPart || jsonPart === '[DONE]') continue;
+              try {
+                lastParsed = JSON.parse(jsonPart);
+              } catch (_) {}
+            }
+          }
+          if (lastParsed) return lastParsed;
+          throw new Error(`응답 JSON 파싱 실패: ${trimmed.slice(0, 160)}`);
+        }
+      }
+
+      function unwrapToolPayload(rpcBody) {
+        if (!rpcBody || typeof rpcBody !== 'object') return {};
+        if (rpcBody.error) {
+          throw new Error(rpcBody.error.message || JSON.stringify(rpcBody.error));
+        }
+        const result = rpcBody.result !== undefined ? rpcBody.result : rpcBody;
+        if (result && result.isError) {
+          let errMsg = result.message || 'MCP 도구 실행 오류';
+          if (Array.isArray(result.content)) {
+            const tBlock = result.content.find((b) => b && b.type === 'text' && typeof b.text === 'string');
+            if (tBlock && tBlock.text.trim()) errMsg = tBlock.text.trim();
+          }
+          throw new Error(errMsg);
+        }
+        if (result && result.structuredContent && typeof result.structuredContent === 'object') {
+          return result.structuredContent;
+        }
+        if (result && Array.isArray(result.content)) {
+          let firstText = '';
+          for (const block of result.content) {
+            if (block && block.type === 'text' && typeof block.text === 'string') {
+              firstText = block.text;
+              if (/^MCP error\b/i.test(firstText.trim())) {
+                throw new Error(firstText.trim());
+              }
+              try {
+                return JSON.parse(firstText);
+              } catch (_) {
+                return { rawText: firstText };
+              }
+            }
+          }
+        }
+        return result && typeof result === 'object' ? result : {};
+      }
+
+      async function sendJsonRpc(method, params = {}) {
+        const id = state.reqId++;
+        const headers = {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json, text/event-stream'
+        };
+        if (state.sessionId) {
+          headers['mcp-session-id'] = state.sessionId;
+        }
+
+        const resp = await fetch(state.endpoint, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({
+            jsonrpc: '2.0',
+            id,
+            method,
+            params
+          })
+        });
+
+        const sid = resp.headers.get('mcp-session-id') || resp.headers.get('Mcp-Session-Id');
+        if (sid) {
+          state.sessionId = sid;
+        }
+
+        const text = await resp.text();
+        if (!resp.ok) {
+          throw new Error(`HTTP ${resp.status}: ${text.slice(0, 180)}`);
+        }
+
+        return parseMcpResponseBody(text);
+      }
+
+      async function ensureConnected(force = false) {
+        if (state.connected && state.sessionId && !force) return true;
+        try {
+          const initRes = await sendJsonRpc('initialize', {
+            protocolVersion: '2024-11-05',
+            capabilities: {},
+            clientInfo: { name: 'whisky-realtime-radar-v11', version: '11.0.0' }
+          });
+          if (initRes.error) {
+            throw new Error(initRes.error.message || 'MCP 초기화 실패');
+          }
+          try {
+            await fetch(state.endpoint, {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                'Accept': 'application/json, text/event-stream',
+                ...(state.sessionId ? { 'mcp-session-id': state.sessionId } : {})
+              },
+              body: JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' })
+            });
+          } catch (_) {}
+
+          setConnectionStatus('connected', '🟢 MCP 연결됨');
+          try {
+            const listRes = await sendJsonRpc('tools/list', {});
+            const tools = listRes?.result?.tools || listRes?.tools || [];
+            if (Array.isArray(tools)) {
+              state.toolSchemas = {};
+              for (const t of tools) {
+                if (t && t.name) {
+                  state.toolSchemas[t.name] = t.inputSchema || {};
+                }
+              }
+            }
+          } catch (_) {}
+
+          const invProps = Object.keys(state.toolSchemas?.check_inventory?.properties || {});
+          addLog('MCP_INIT', {
+            endpoint: state.endpoint,
+            sessionId: state.sessionId || 'stateless',
+            checkInventoryParams: invProps.length ? invProps : ['default(storeKeyword, storeLimit)']
+          });
+          return true;
+        } catch (err) {
+          state.sessionId = null;
+          setConnectionStatus('error', '🔴 연결 실패');
+          addLog('MCP_CONN_ERR', err.message || String(err));
+          return false;
+        }
+      }
+
+      async function callTool(toolName, rawArgs = {}, retries = 1) {
+        const args = { ...(rawArgs || {}) };
+        if ('keyword' in args) {
+          args.keyword = buildSafeKeyword(args.keyword);
+        }
+
+        let lastErr = null;
+        for (let attempt = 0; attempt <= retries; attempt++) {
+          try {
+            const ok = await ensureConnected(false);
+            if (!ok) {
+              throw new Error('MCP 서버에 연결할 수 없습니다.');
+            }
+            const rpcRes = await sendJsonRpc('tools/call', {
+              name: toolName,
+              arguments: args
+            });
+            if (rpcRes.error && rpcRes.error.code === -32001) {
+              state.sessionId = null;
+              await ensureConnected(true);
+              throw new Error('세션 갱신 필요');
+            }
+            const payload = unwrapToolPayload(rpcRes);
+            setConnectionStatus('connected', '🟢 MCP 연결됨');
+            return payload;
+          } catch (err) {
+            lastErr = err;
+            if (attempt < retries) {
+              await sleep(600 * (attempt + 1));
+            }
+          }
+        }
+        throw lastErr || new Error(`${toolName} 호출 실패`);
+      }
+
+      function extractProductArray(res) {
+        if (!res) return [];
+        if (Array.isArray(res)) return res;
+        const candidates = [
+          res.products,
+          res.items,
+          res.list,
+          res.results,
+          res.compareList,
+          res.data?.products,
+          res.data?.items,
+          res.data?.list,
+          res.result?.products,
+          res.result?.items,
+          res.standard?.products
+        ];
+        for (const list of candidates) {
+          if (Array.isArray(list) && list.length > 0) return list;
+        }
+        return [];
+      }
+
+      function extractProductName(item, fallback = '') {
+        if (!item || typeof item !== 'object') return fallback;
+        const keys = ['name', 'productName', 'itemName', 'goodsName', 'prdtNm', 'title'];
+        for (const k of keys) {
+          if (typeof item[k] === 'string' && item[k].trim()) {
+            return item[k].trim();
+          }
+        }
+        return fallback;
+      }
+
+      function extractStoresFromResponse(res) {
+        if (!res) return [];
+        if (Array.isArray(res)) return res;
+        if (typeof res !== 'object') return [];
+        const candidates = [
+          res.inventory?.stores,
+          res.inventory?.inStockStores,
+          res.inventory?.items,
+          res.inventory?.list,
+          res.stores,
+          res.inStockStores,
+          res.branches,
+          res.data?.stores,
+          res.data?.inStockStores,
+          res.data?.inventory?.stores,
+          res.data?.list,
+          res.result?.stores,
+          res.result?.inventory?.stores,
+          res.result?.list,
+          res.items,
+          res.list
+        ];
+        for (const list of candidates) {
+          if (Array.isArray(list) && list.length > 0) return list;
+        }
+        return [];
+      }
+
+      function parseNumericQty(val) {
+        if (val === undefined || val === null || val === '') return null;
+        if (typeof val === 'number') {
+          return Number.isFinite(val) ? Math.round(val) : null;
+        }
+        if (typeof val === 'boolean') {
+          return val ? 1 : 0;
+        }
+        if (typeof val === 'string') {
+          const trimmed = val.trim();
+          if (!trimmed) return null;
+          const m = trimmed.match(/\d+/);
+          if (m) return parseInt(m[0], 10);
+          if (/재고\s*있음|보유|가능|in\s*stock/i.test(trimmed) && !/없음|품절|불가/i.test(trimmed)) {
+            return 1;
+          }
+          return 0;
+        }
+        if (typeof val === 'object') {
+          const nestedKeys = ['realStockQuantity', 'stockQuantity', 'quantity', 'qty', 'count', 'stock', 'remainQty', 'available'];
+          for (const nk of nestedKeys) {
+            if (nk in val) {
+              const parsed = parseNumericQty(val[nk]);
+              if (parsed !== null) return parsed;
+            }
+          }
+        }
+        return null;
+      }
+
+      function extractStockQty(st) {
+        if (!st || typeof st !== 'object') return 0;
+        const keys = [
+          'realStockQuantity',
+          'stockQuantity',
+          'realStockQty',
+          'stockQty',
+          'realStock',
+          'availableStock',
+          'availableQty',
+          'remainQty',
+          'stock',
+          'qty',
+          'quantity',
+          'count'
+        ];
+        for (const k of keys) {
+          if (k in st) {
+            const parsed = parseNumericQty(st[k]);
+            if (parsed !== null) return parsed;
+          }
+        }
+        if (st.inStock === true || st.hasStock === true || st.isStock === true) {
+          return 1;
+        }
+        return 0;
+      }
+
+      function buildValidCheckInventoryArgs(service, keyword, storeKeyword, itemCode, desiredLimit = 20, coords = null) {
+        const schemaProps = state.toolSchemas?.check_inventory?.properties || null;
+        const blocked = new Set(state.blockedInvKeys || []);
+        const safeKw = buildSafeKeyword(keyword);
+        const safeStoreKw = String(storeKeyword || '').trim();
+        const cappedLimit = Math.max(10, Math.min(desiredLimit || 20, state.maxStoreLimit || 20));
+        const hasCoords = Boolean(
+          coords &&
+          Number.isFinite(Number(coords.lat)) &&
+          Number.isFinite(Number(coords.lng))
+        );
+
+        const args = {};
+        let usedCoords = false;
+
+        if (!schemaProps || Object.keys(schemaProps).length === 0) {
+          if (!blocked.has('service')) args.service = service || 'gs25';
+          if (!blocked.has('keyword')) args.keyword = safeKw;
+          if (hasCoords && !blocked.has('lat') && !blocked.has('lng')) {
+            args.lat = Number(coords.lat);
+            args.lng = Number(coords.lng);
+            usedCoords = true;
+          } else if (hasCoords && !blocked.has('latitude') && !blocked.has('longitude')) {
+            args.latitude = Number(coords.lat);
+            args.longitude = Number(coords.lng);
+            usedCoords = true;
+          }
+          if (!usedCoords && safeStoreKw) {
+            if (!blocked.has('storeKeyword')) {
+              args.storeKeyword = safeStoreKw;
+            } else if (!blocked.has('query')) {
+              args.query = safeStoreKw;
+            }
+          }
+          if (!blocked.has('storeLimit')) {
+            args.storeLimit = cappedLimit;
+          }
+          if (itemCode && !blocked.has('itemCode')) {
+            args.itemCode = String(itemCode).trim();
+          }
+          return args;
+        }
+
+        if ('service' in schemaProps && !blocked.has('service')) args.service = service || 'gs25';
+        if ('keyword' in schemaProps && !blocked.has('keyword')) args.keyword = safeKw;
+
+        if (hasCoords) {
+          if ('lat' in schemaProps && 'lng' in schemaProps && !blocked.has('lat') && !blocked.has('lng')) {
+            args.lat = Number(coords.lat);
+            args.lng = Number(coords.lng);
+            usedCoords = true;
+          } else if ('latitude' in schemaProps && 'longitude' in schemaProps && !blocked.has('latitude') && !blocked.has('longitude')) {
+            args.latitude = Number(coords.lat);
+            args.longitude = Number(coords.lng);
+            usedCoords = true;
+          }
+        }
+
+        if (!usedCoords && safeStoreKw) {
+          if ('storeKeyword' in schemaProps && !blocked.has('storeKeyword')) {
+            args.storeKeyword = safeStoreKw;
+          } else if ('query' in schemaProps && !blocked.has('query')) {
+            args.query = safeStoreKw;
+          } else if ('location' in schemaProps && !blocked.has('location')) {
+            args.location = safeStoreKw;
+          }
+        }
+
+        if ('storeLimit' in schemaProps && !blocked.has('storeLimit')) {
+          const maxLim = Number(schemaProps.storeLimit?.maximum);
+          args.storeLimit = Number.isFinite(maxLim) && maxLim > 0 ? Math.min(cappedLimit, maxLim) : cappedLimit;
+        } else if ('limit' in schemaProps && !blocked.has('limit')) {
+          const maxLim = Number(schemaProps.limit?.maximum);
+          args.limit = Number.isFinite(maxLim) && maxLim > 0 ? Math.min(cappedLimit, maxLim) : cappedLimit;
+        }
+
+        if (itemCode && 'itemCode' in schemaProps && !blocked.has('itemCode')) {
+          args.itemCode = String(itemCode).trim();
+        }
+
+        return args;
+      }
+
+      async function callCheckInventorySmart(service, keyword, storeKeyword, itemCode, desiredLimit = 20, coords = null) {
+        let lastErr = null;
+        let currentLimit = Math.min(desiredLimit || 20, state.maxStoreLimit || 20);
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const args = buildValidCheckInventoryArgs(service, keyword, storeKeyword, itemCode, currentLimit, coords);
+          try {
+            const payload = await callTool('check_inventory', args, 1);
+            const usedLimit = Number(args.storeLimit ?? args.limit ?? currentLimit) || currentLimit;
+            return { payload, args, usedLimit };
+          } catch (err) {
+            lastErr = err;
+            const msg = String(err?.message || err || '');
+            if (/Unrecognized key/i.test(msg)) {
+              const matches = [...msg.matchAll(/"([^"]+)"/g)].map((m) => m[1]).filter(Boolean);
+              if (matches.length > 0) {
+                for (const k of matches) {
+                  if (!state.blockedInvKeys.includes(k)) {
+                    state.blockedInvKeys.push(k);
+                  }
+                }
+                addLog('AUTO_FIX_ARGS', { blockedKeys: state.blockedInvKeys, reason: msg });
+                continue;
+              }
+            }
+            const maxMatch = msg.match(/(?:less than or equal to|<=|maximum|최대)\s*(\d+)/i);
+            if (maxMatch && /limit/i.test(msg)) {
+              const parsedMax = parseInt(maxMatch[1], 10);
+              if (Number.isFinite(parsedMax) && parsedMax >= 5 && parsedMax < currentLimit) {
+                state.maxStoreLimit = parsedMax;
+                currentLimit = parsedMax;
+                addLog('AUTO_FIX_LIMIT', { maxStoreLimit: parsedMax, reason: msg });
+                continue;
+              }
+            }
+            if (/storeLimit|limit/i.test(msg) && currentLimit > 10) {
+              currentLimit = 10;
+              state.maxStoreLimit = currentLimit;
+              addLog('AUTO_FIX_LIMIT', { maxStoreLimit: currentLimit, reason: msg });
+              continue;
+            }
+            throw err;
+          }
+        }
+        throw lastErr || new Error('check_inventory 호출 실패');
+      }
+
+      function isNameStrongMatch(wish, candidateName) {
+        const target = buildSafeKeyword(wish).toLowerCase().replace(/\s+/g, '');
+        const cand = cleanProductName(candidateName).toLowerCase().replace(/\s+/g, '');
+        if (!target || !cand) return false;
+        if (cand.includes(target) || target.includes(cand)) return true;
+        const targetNums = target.match(/\d+/g) || [];
+        const candNums = cand.match(/\d+/g) || [];
+        for (const n of targetNums) {
+          if (n.length >= 2 && !candNums.includes(n)) return false;
+        }
+        const words = buildSafeKeyword(wish).toLowerCase().split(/\s+/).filter((t) => t.length >= 2);
+        if (words.length === 0) return false;
+        const matched = words.filter((w) => cand.includes(w)).length;
+        return matched >= Math.ceil(words.length * 0.6);
+      }
+
+      async function resolveItemCodesForWishes(wishes) {
+        for (const w of wishes) {
+          if (state.stopRequested) break;
+          if (w.itemCode && String(w.itemCode).trim()) continue;
+          const kw = buildSafeKeyword(w);
+          try {
+            const res = await callTool('search_products', { service: 'gs25', keyword: kw, limit: 8 }, 0);
+            const items = extractProductArray(res);
+            const matchedItem = items.find((it) => isNameStrongMatch(w, extractProductName(it, '')));
+            if (matchedItem) {
+              const firstCode = String(matchedItem.itemCode || matchedItem.code || matchedItem.sku || '').trim();
+              if (firstCode) {
+                w.itemCode = firstCode;
+                addLog('ITEM_CODE_MATCH', { wish: w.name, keyword: kw, itemCode: firstCode, matchedName: extractProductName(matchedItem, '') });
+              }
+            }
+          } catch (err) {
+            addLog('ITEM_CODE_SKIP', { wish: w.name, error: err.message || String(err) });
+          }
+          await sleep(150);
+        }
+      }
+
+      function detectRegionId(text, fallbackRegionId = 'gimpo') {
+        const t = String(text || '');
+        if (/김포|하성|장기|운양|마산|구래|사우|풍무|고촌|통진|양촌|대곶|월곶|걸포|북변|감정/.test(t)) return 'gimpo';
+        if (/일산|고양|정발산|백석|대화|탄현|화정|삼송|풍동|향동/.test(t)) return 'ilsan';
+        if (/파주|운정|야당|금촌|문산|교하|조리/.test(t)) return 'paju';
+        if (/인천|검단|청라|검암|계양|계산|부평|구월|송도|주안|영종/.test(t)) return 'incheon';
+        if (/강남|역삼|삼성|선정릉|논현|압구정|청담|대치|개포|서초|반포|방배|양재|송파|잠실|석촌|문정|위례|강동|천호|길동|암사|고덕/.test(t)) return 'seoul_se';
+        if (/강서|마곡|화곡|등촌|방화|양천|목동|신정|영등포|여의도|당산|구로|개봉|금천|가산|관악|신림|봉천|동작|사당|상도/.test(t)) return 'seoul_sw';
+        if (/종로|혜화|중구|명동|신당|용산|한남|효창|마포|합정|공덕|망원|상암|서대문|신촌|홍제|연희|은평|불광|응암|구파발/.test(t)) return 'seoul_nw';
+        if (/성동|성수|왕십리|광진|자양|구의|동대문|전농|장안동|중랑|면목|신내|성북|길음|안암|장위|강북|수유|미아|도봉|창동|방학|노원|상계|공릉/.test(t)) return 'seoul_ne';
+        return fallbackRegionId;
+      }
+
+      function isValidKoreaCoord(lat, lng) {
+        return Number.isFinite(lat) && Number.isFinite(lng) && lat >= 33 && lat <= 39 && lng >= 124 && lng <= 132;
+      }
+
+      function extractStoreCoords(st, point) {
+        const latCandidates = [st?.latitude, st?.lat, st?.y, st?.storeLat, st?.gpsLat, st?.location?.lat];
+        const lngCandidates = [st?.longitude, st?.lng, st?.x, st?.storeLng, st?.gpsLng, st?.location?.lng];
+        for (let i = 0; i < latCandidates.length; i++) {
+          const la = Number(latCandidates[i]);
+          const ln = Number(lngCandidates[i]);
+          if (isValidKoreaCoord(la, ln)) {
+            return { lat: la, lng: ln, isApprox: false };
+          }
+        }
+        const pLat = Number(point?.lat);
+        const pLng = Number(point?.lng);
+        if (isValidKoreaCoord(pLat, pLng)) {
+          return { lat: pLat, lng: pLng, isApprox: true };
+        }
+        return { lat: null, lng: null, isApprox: true };
+      }
+
+      function resolvePlotCoords(store) {
+        const lat = Number(store?.lat);
+        const lng = Number(store?.lng);
+        if (isValidKoreaCoord(lat, lng)) {
+          return { lat, lng, isApprox: Boolean(store.isApproxCoord) };
+        }
+        const base = REGION_FALLBACK_COORDS[store?.regionId] || { lat: 37.5665, lng: 126.9780 };
+        let hash = 0;
+        const key = String(store?.storeCode || store?.storeName || '');
+        for (let i = 0; i < key.length; i++) {
+          hash = ((hash << 5) - hash + key.charCodeAt(i)) | 0;
+        }
+        const jitterLat = ((hash % 100) / 100) * 0.012;
+        const jitterLng = (((hash >> 4) % 100) / 100) * 0.015;
+        return {
+          lat: Number((base.lat + jitterLat).toFixed(5)),
+          lng: Number((base.lng + jitterLng).toFixed(5)),
+          isApprox: true
+        };
+      }
+
+      function collectScanPoints() {
+        const points = [];
+        for (const region of REGIONS) {
+          if (!state.selectedRegionIds.includes(region.id)) continue;
+          const gridPts = generateRegionGridPoints(region, state.gridStepKm);
+          for (const pt of gridPts) {
+            points.push(pt);
+          }
+        }
+        for (const pin of state.customPins) {
+          const cleanPin = String(pin || '').trim();
+          if (!cleanPin) continue;
+          points.push({
+            label: `${cleanPin} (커스텀 핀)`,
+            queryLocation: cleanPin,
+            isGrid: false,
+            regionId: detectRegionId(cleanPin, 'gimpo')
+          });
+        }
+        return points;
+      }
+
+      function ingestInventoryResult(payload, wish, point) {
+        const prodName = extractProductName(payload?.product, wish.name) || wish.name;
+        const stores = extractStoresFromResponse(payload);
+        let stockedCount = 0;
+
+        for (const st of stores) {
+          const qty = extractStockQty(st);
+          if (qty <= 0) continue;
+          stockedCount++;
+
+          const storeName = String(st.storeName || st.name || st.branchName || st.storeNm || st.shopName || 'GS25 매장').trim();
+          const address = String(st.address || st.addr || st.roadAddress || st.roadAddr || st.jibunAddress || st.fullAddress || point.label || '').trim();
+          const rawCode = st.storeCode ?? st.code ?? st.storeId ?? st.branchCode ?? st.id;
+          const code = rawCode !== undefined && rawCode !== null && String(rawCode).trim() !== ''
+            ? String(rawCode).trim()
+            : `${storeName}_${address}`;
+
+          const props = Array.isArray(st.propertyNames) ? st.propertyNames : [];
+          const isLiquorSpecial = props.some((p) => String(p).includes('양주') || String(p).includes('와인특화'));
+          const hasWine25 = props.some((p) => String(p).includes('와인25'));
+          const coordsInfo = extractStoreCoords(st, point);
+
+          if (!state.storeMap[code]) {
+            state.storeMap[code] = {
+              storeCode: code,
+              storeName,
+              address,
+              phone: String(st.phone || st.tel || st.phoneNumber || '').trim(),
+              lat: coordsInfo.lat,
+              lng: coordsInfo.lng,
+              isApproxCoord: coordsInfo.isApprox,
+              isLiquorSpecial,
+              hasWine25,
+              regionId: detectRegionId(`${address} ${point.label}`, point.regionId),
+              items: {}
+            };
+          } else {
+            if (!coordsInfo.isApprox && coordsInfo.lat !== null && coordsInfo.lng !== null) {
+              state.storeMap[code].lat = coordsInfo.lat;
+              state.storeMap[code].lng = coordsInfo.lng;
+              state.storeMap[code].isApproxCoord = false;
+            } else if ((state.storeMap[code].lat === null || state.storeMap[code].lat === undefined) && coordsInfo.lat !== null) {
+              state.storeMap[code].lat = coordsInfo.lat;
+              state.storeMap[code].lng = coordsInfo.lng;
+              state.storeMap[code].isApproxCoord = coordsInfo.isApprox;
+            }
+            if (isLiquorSpecial) state.storeMap[code].isLiquorSpecial = true;
+            if (hasWine25) state.storeMap[code].hasWine25 = true;
+          }
+
+          const existing = state.storeMap[code].items[wish.id];
+          const mergedQty = existing ? Math.max(Number(existing.qty) || 0, qty) : qty;
+
+          state.storeMap[code].items[wish.id] = {
+            wishId: wish.id,
+            wishName: wish.name,
+            productName: prodName,
+            qty: mergedQty,
+            targetPrice: wish.targetPrice
+          };
+        }
+
+        if (stockedCount > 0) {
+          saveState();
+          renderSummaryDashboard();
+          renderResults();
+        }
+
+        if (stockedCount > 0 || state.stats.doneSteps < 3) {
+          addLog('INV_SCAN', {
+            wish: wish.name,
+            point: point.label,
+            storeKeyword: point.queryLocation || point.label,
+            rawStores: stores.length,
+            stockedStores: stockedCount
+          });
+        }
+      }
+
+      async function executeSingleTask(wish, point) {
+        const kw = buildSafeKeyword(wish);
+        const locationQuery = String(point.queryLocation || point.label || '서울').trim();
+        const coords = point.isGrid && Number.isFinite(point.lat) && Number.isFinite(point.lng)
+          ? { lat: point.lat, lng: point.lng }
+          : null;
+
+        const { payload, args, usedLimit } = await callCheckInventorySmart(
+          'gs25',
+          kw,
+          locationQuery,
+          wish.itemCode,
+          state.maxStoreLimit || 20,
+          coords
+        );
+        const stores = extractStoresFromResponse(payload);
+        const stocked = stores.filter((s) => extractStockQty(s) > 0).length;
+        const coordDesc = coords ? `(${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})` : locationQuery;
+        setLiveDiag(`최근 조회 성공: ${kw} @ ${point.label} ${coordDesc} → 매장 ${stores.length}/${usedLimit}개 응답 (재고 보유 ${stocked}개) | 인자: ${JSON.stringify(args)}`);
+        ingestInventoryResult(payload, wish, point);
+
+        const usedCoordParam = ('lat' in args) || ('latitude' in args);
+        if (!state.stopRequested && usedCoordParam && coords && stores.length >= usedLimit && point.stepLat && point.stepLng) {
+          state.stats.saturatedSplits++;
+          updateProgressUI();
+          const qLat = point.stepLat * 0.25;
+          const qLng = point.stepLng * 0.25;
+          const subOffsets = [
+            { tag: 'NW', lat: coords.lat + qLat, lng: coords.lng - qLng },
+            { tag: 'NE', lat: coords.lat + qLat, lng: coords.lng + qLng },
+            { tag: 'SW', lat: coords.lat - qLat, lng: coords.lng - qLng },
+            { tag: 'SE', lat: coords.lat - qLat, lng: coords.lng + qLng }
+          ];
+
+          addLog('SATURATED_GRID_SPLIT', {
+            wish: wish.name,
+            point: point.label,
+            rawStores: stores.length,
+            limit: usedLimit
+          });
+
+          for (const sub of subOffsets) {
+            if (state.stopRequested) break;
+            try {
+              const subCoords = { lat: Number(sub.lat.toFixed(5)), lng: Number(sub.lng.toFixed(5)) };
+              const subRes = await callCheckInventorySmart('gs25', kw, locationQuery, wish.itemCode, state.maxStoreLimit || 20, subCoords);
+              const subStores = extractStoresFromResponse(subRes.payload);
+              const subStocked = subStores.filter((s) => extractStockQty(s) > 0).length;
+              setLiveDiag(`포화 격자 4분할(${sub.tag}): ${kw} @ (${subCoords.lat}, ${subCoords.lng}) → 매장 ${subStores.length}개 (재고 ${subStocked}개)`);
+              ingestInventoryResult(subRes.payload, wish, { ...point, label: `${point.label} > ${sub.tag}` });
+            } catch (subErr) {
+              addLog('SUB_GRID_ERR', { wish: wish.name, sub: sub.tag, error: subErr.message || String(subErr) });
+            }
+            await sleep(160);
+          }
+        }
+      }
+
+      function updateProgressUI() {
+        const { totalSteps, doneSteps, successPoints, saturatedSplits, retriedPoints, failedPoints, currentLabel } = state.stats;
+        const pct = totalSteps > 0 ? Math.min(100, Math.round((doneSteps / totalSteps) * 100)) : 0;
+
+        const statusEl = document.getElementById('progressStatusText');
+        const countEl = document.getElementById('progressCountText');
+        const barEl = document.getElementById('progressBarFill');
+        const okEl = document.getElementById('statSuccessPoints');
+        const satEl = document.getElementById('statSaturatedPoints');
+        const retryEl = document.getElementById('statRetriedPoints');
+        const failEl = document.getElementById('statFailedPoints');
+        const retryBtn = document.getElementById('btnRetryFailed');
+
+        if (statusEl) statusEl.textContent = currentLabel;
+        if (countEl) countEl.textContent = `${doneSteps} / ${totalSteps} (${pct}%)`;
+        if (barEl) barEl.style.width = `${pct}%`;
+        if (okEl) okEl.textContent = `성공: ${successPoints}`;
+        if (satEl) satEl.textContent = `포화자동분할: ${saturatedSplits || 0}`;
+        if (retryEl) retryEl.textContent = `자동재시도: ${retriedPoints}`;
+        if (failEl) failEl.textContent = `실패: ${failedPoints}`;
+
+        if (retryBtn) {
+          const failLen = state.failedTasks.length;
+          retryBtn.textContent = `🔁 실패 포인트만 재스캔 (${failLen})`;
+          retryBtn.disabled = state.scanning || failLen === 0;
+        }
+      }
+
+      async function runTasksWithQueue(tasks, modeLabel) {
+        if (state.scanning) {
+          showToast('이미 스캔이 진행 중입니다.', 'info');
+          return;
+        }
+        if (!Array.isArray(tasks) || tasks.length === 0) {
+          showToast('스캔할 위시리스트 또는 권역 포인트가 없습니다.', 'error');
+          return;
+        }
+
+        state.scanning = true;
+        state.stopRequested = false;
+        state.stats.totalSteps = tasks.length;
+        state.stats.doneSteps = 0;
+        state.stats.successPoints = 0;
+        state.stats.saturatedSplits = 0;
+        state.stats.retriedPoints = 0;
+        state.stats.failedPoints = 0;
+        state.stats.currentLabel = `${modeLabel} 초기화 중...`;
+
+        document.getElementById('btnStartScan').disabled = true;
+        document.getElementById('btnStopScan').disabled = false;
+        document.getElementById('btnRetryFailed').disabled = true;
+        const mapRescanBtn = document.getElementById('btnMapRescanNow');
+        if (mapRescanBtn) {
+          mapRescanBtn.disabled = true;
+          mapRescanBtn.textContent = '⏳ 실시간 검색 중...';
+        }
+
+        const retryQueue = [];
+        const remainingFailures = [];
+        let cursor = 0;
+        const workerCount = Math.max(1, Math.min(2, Number(state.concurrency) || 1));
+
+        async function workerLoop() {
+          while (!state.stopRequested) {
+            const idx = cursor++;
+            if (idx >= tasks.length) break;
+            const task = tasks[idx];
+            state.stats.currentLabel = `${modeLabel}: ${task.wish.name} · ${task.point.label}`;
+            updateProgressUI();
+
+            try {
+              await executeSingleTask(task.wish, task.point);
+              state.stats.successPoints++;
+            } catch (err) {
+              const errMsg = err.message || String(err);
+              setLiveDiag(`조회 오류 (${task.wish.name} @ ${task.point.label}): ${errMsg}`, true);
+              if (retryQueue.length < 5) {
+                addLog('SCAN_FIRST_FAIL', { wish: task.wish.name, point: task.point.label, error: errMsg });
+              }
+              retryQueue.push({ ...task, lastError: errMsg });
+            } finally {
+              state.stats.doneSteps++;
+              updateProgressUI();
+            }
+
+            if (!state.stopRequested) {
+              await sleep(workerCount === 1 ? 220 : 280);
+            }
+          }
+        }
+
+        try {
+          await ensureConnected(false);
+          const workers = Array.from({ length: workerCount }, () => workerLoop());
+          await Promise.all(workers);
+
+          if (!state.stopRequested && retryQueue.length > 0) {
+            state.stats.currentLabel = `실패 ${retryQueue.length}건 자동 재시도 중...`;
+            updateProgressUI();
+            await sleep(1200);
+
+            for (const item of retryQueue) {
+              if (state.stopRequested) {
+                remainingFailures.push({ wish: item.wish, point: item.point, error: item.lastError });
+                continue;
+              }
+              state.stats.retriedPoints++;
+              state.stats.currentLabel = `자동 재시도: ${item.wish.name} · ${item.point.label}`;
+              updateProgressUI();
+              try {
+                await executeSingleTask(item.wish, item.point);
+                state.stats.successPoints++;
+              } catch (err) {
+                state.stats.failedPoints++;
+                remainingFailures.push({
+                  wish: item.wish,
+                  point: item.point,
+                  error: err.message || String(err)
+                });
+                addLog('SCAN_TASK_FAIL', {
+                  wish: item.wish.name,
+                  point: item.point.label,
+                  error: err.message || String(err)
+                });
+              }
+              await sleep(350);
+            }
+          }
+
+          state.failedTasks = remainingFailures;
+          state.lastScanAt = Date.now();
+          saveState();
+
+          if (state.stopRequested) {
+            state.stats.currentLabel = '스캔이 사용자에 의해 중단되었습니다.';
+            showToast('스캔이 중단되었습니다.', 'info');
+          } else if (remainingFailures.length > 0) {
+            state.stats.currentLabel = `완료 (${remainingFailures.length}건 실패 · 실패 포인트 재스캔 가능)`;
+            showToast(`스캔 완료 (성공 ${state.stats.successPoints}건, 실패 ${remainingFailures.length}건)`, 'info');
+          } else {
+            state.stats.currentLabel = '전지역 스캔 무누락 완료!';
+            showToast('전지역 스캔이 완료되었습니다!', 'success');
+          }
+        } finally {
+          state.scanning = false;
+          state.stopRequested = false;
+          document.getElementById('btnStartScan').disabled = false;
+          document.getElementById('btnStopScan').disabled = true;
+          const mapRescanBtn = document.getElementById('btnMapRescanNow');
+          if (mapRescanBtn) {
+            mapRescanBtn.disabled = false;
+            mapRescanBtn.textContent = '🔄 지금 기준으로 다시 검색';
+          }
+          updateProgressUI();
+          renderSummaryDashboard();
+          renderResults(true);
+          renderLastScanBadge();
+        }
+      }
+
+      async function startFullScan() {
+        const activeWishes = state.wishlist.filter((w) => w.enabled);
+        const points = collectScanPoints();
+        if (activeWishes.length === 0) {
+          showToast('체크된 위시리스트 항목이 없습니다.', 'error');
+          return;
+        }
+        if (points.length === 0) {
+          showToast('선택된 스캔 권역 또는 핀이 없습니다.', 'error');
+          return;
+        }
+
+        const tasks = [];
+        for (const wish of activeWishes) {
+          for (const pt of points) {
+            tasks.push({ wish, point: pt });
+          }
+        }
+
+        setLiveDiag('스캔 전 GS25 상품 코드(itemCode) 자동 확인 중...');
+        await ensureConnected(false);
+        await resolveItemCodesForWishes(activeWishes);
+        renderWishlist();
+
+        await runTasksWithQueue(tasks, '전지역 스캔');
+      }
+
+      async function retryFailedOnly() {
+        if (state.failedTasks.length === 0) return;
+        const previousFails = state.failedTasks.slice();
+        state.failedTasks = [];
+        const tasks = previousFails.map((f) => ({ wish: f.wish, point: f.point }));
+        await runTasksWithQueue(tasks, '실패 포인트 재스캔');
+      }
+
+      function scheduleNextAutoScan() {
+        if (!state.autoScan) {
+          state.nextScanAt = null;
+          return;
+        }
+        state.nextScanAt = Date.now() + Number(state.intervalMin || 60) * 60 * 1000;
+      }
+
+      function tickCountdown() {
+        renderLastScanBadge();
+        const badge = document.getElementById('countdownBadge');
+        if (!badge) return;
+        if (!state.autoScan || !state.nextScanAt) {
+          badge.textContent = '자동 스캔 꺼짐';
+          return;
+        }
+        const remMs = state.nextScanAt - Date.now();
+        if (remMs <= 0) {
+          scheduleNextAutoScan();
+          if (!state.scanning) {
+            startFullScan().catch((err) => addLog('AUTO_SCAN_ERR', err.message || String(err)));
+          }
+          return;
+        }
+        const totalSec = Math.floor(remMs / 1000);
+        const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
+        const ss = String(totalSec % 60).padStart(2, '0');
+        badge.textContent = `다음 자동 스캔 ${mm}:${ss}`;
+      }
+
+      function renderLastScanBadge() {
+        const el = document.getElementById('lastScanBadge');
+        if (el) {
+          el.textContent = `마지막 스캔: ${fmtTime(state.lastScanAt)}`;
+        }
+        const mapAgeEl = document.getElementById('mapSnapshotAgeBadge');
+        if (mapAgeEl) {
+          if (state.scanning) {
+            mapAgeEl.textContent = '📡 지금 기준으로 실시간 갱신 중...';
+          } else if (state.lastScanAt) {
+            mapAgeEl.textContent = `📸 기준: ${fmtTime(state.lastScanAt)} (${fmtRelativeAge(state.lastScanAt)})`;
+          } else {
+            mapAgeEl.textContent = '📸 스냅샷: 아직 스캔 기록 없음';
+          }
+        }
+      }
+
+      async function loadExternalSnapshot(showNotice = false) {
+        let url = String(state.snapshotUrl || '').trim();
+        let isAutoLocal = false;
+        if (!url && typeof window !== 'undefined' && /^https?:$/i.test(window.location.protocol)) {
+          url = './snapshot.json';
+          isAutoLocal = true;
+        }
+        if (!url) return false;
+        try {
+          const resp = await fetch(`${url}${url.includes('?') ? '&' : '?'}t=${Date.now()}`, { cache: 'no-store' });
+          if (!resp.ok) {
+            if (isAutoLocal) return false;
+            throw new Error(`HTTP ${resp.status}`);
+          }
+          const data = await resp.json();
+          if (data && data.storeMap && typeof data.storeMap === 'object') {
+            state.storeMap = data.storeMap;
+            state.lastScanAt = Number(data.lastScanAt || data.updatedAt || Date.now());
+            saveState();
+            renderLastScanBadge();
+            renderSummaryDashboard();
+            renderResults(true);
+            addLog('SNAPSHOT_LOADED', { url, stores: Object.keys(state.storeMap).length });
+            if (showNotice) showToast('외부 1시간 스냅샷을 지도에 반영했습니다!', 'success');
+            return true;
+          }
+          throw new Error('스냅샷 JSON에 storeMap 필드가 없습니다.');
+        } catch (err) {
+          if (!isAutoLocal) {
+            addLog('SNAPSHOT_ERR', err.message || String(err));
+            if (showNotice) showToast(`스냅샷 불러오기 실패: ${err.message || String(err)}`, 'error');
+          }
+          return false;
+        }
+      }
+
+      function computeRegionMetrics(filterKey) {
+        let storeCount = 0;
+        let bottleCount = 0;
+        for (const st of Object.values(state.storeMap)) {
+          if (!st || !st.items) continue;
+          const items = Object.values(st.items);
+          if (items.length === 0) continue;
+
+          let matches = false;
+          if (filterKey === 'all') {
+            matches = true;
+          } else if (filterKey === 'seoul') {
+            matches = typeof st.regionId === 'string' && st.regionId.startsWith('seoul_');
+          } else {
+            matches = st.regionId === filterKey;
+          }
+
+          if (matches) {
+            storeCount++;
+            bottleCount += items.reduce((acc, it) => acc + (Number(it.qty) || 0), 0);
+          }
+        }
+        return { storeCount, bottleCount };
+      }
+
+      function renderSummaryDashboard() {
+        const grid = document.getElementById('summaryDashboard');
+        if (!grid) return;
+
+        const cards = [
+          { key: 'all', title: '🌐 전체 수도권', sub: '서울·김포·일산·파주·인천 통합' },
+          { key: 'seoul', title: '서울 전역', sub: '강남·동남 / 강서·서남 / 도심·서북 / 동북' },
+          { key: 'gimpo', title: '김포시', sub: '하성면·장기·운양·구래·사우·통진' },
+          { key: 'ilsan', title: '일산·고양', sub: '정발산·백석·대화·탄현·화정·삼송' },
+          { key: 'paju', title: '파주시', sub: '운정·야당·금촌·문산·교하' },
+          { key: 'incheon', title: '인천시', sub: '검단·청라·계양·부평·구월·송도' }
+        ];
+
+        grid.innerHTML = cards
+          .map((c) => {
+            const m = computeRegionMetrics(c.key);
+            const activeClass = state.regionFilter === c.key ? 'active' : '';
+            return `
+              <button type="button" class="summary-card ${activeClass}" data-region-card="${escapeHtml(c.key)}">
+                <div class="sum-top">
+                  <span class="sum-title">${escapeHtml(c.title)}</span>
+                  <span class="badge ${state.regionFilter === c.key ? 'badge-amber' : ''}">필터</span>
+                </div>
+                <div class="sum-main">
+                  <span class="sum-stores">${m.storeCount}개 매장</span>
+                  <span class="sum-bottles">${m.bottleCount}병</span>
+                </div>
+                <div class="sum-sub">${escapeHtml(c.sub)}</div>
+              </button>
+            `;
+          })
+          .join('');
+
+        grid.querySelectorAll('[data-region-card]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const clicked = btn.dataset.regionCard;
+            state.regionFilter = state.regionFilter === clicked && clicked !== 'all' ? 'all' : clicked;
+            renderSummaryDashboard();
+            renderResults();
+          });
+        });
+      }
+
+      function renderWishlist() {
+        const container = document.getElementById('wishlistContainer');
+        const countLabel = document.getElementById('wishCountLabel');
+        if (!container) return;
+        if (countLabel) countLabel.textContent = String(state.wishlist.length);
+
+        if (state.wishlist.length === 0) {
+          container.innerHTML = `<div class="empty-state" style="padding:20px;">위시리스트가 비어 있습니다. GS25 상품 검색으로 추가해 보세요.</div>`;
+          return;
+        }
+
+        container.innerHTML = state.wishlist
+          .map((w) => {
+            const searchQuery = cleanProductName(w.name || w.keyword) || buildSafeKeyword(w);
+            const naverUrl = `https://search.shopping.naver.com/search/all?query=${encodeURIComponent(searchQuery)}`;
+
+            return `
+              <div class="wish-card ${w.enabled ? '' : 'disabled'}">
+                <div class="wish-top">
+                  <label class="wish-check-label">
+                    <input type="checkbox" data-wish-act="toggle" data-id="${escapeHtml(w.id)}" ${w.enabled ? 'checked' : ''} />
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(w.name)}">${escapeHtml(w.name)}</span>
+                  </label>
+                  <button type="button" class="btn btn-sm" data-wish-act="delete" data-id="${escapeHtml(w.id)}" title="삭제">✕</button>
+                </div>
+
+                <div class="wish-meta">
+                  ${w.itemCode ? `<span class="badge badge-blue">코드 ${escapeHtml(w.itemCode)}</span>` : `<span class="badge">키워드: ${escapeHtml(buildSafeKeyword(w))}</span>`}
+                  <a href="${naverUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);margin-left:auto;text-decoration:none;font-weight:700;">네이버 시세↗</a>
+                </div>
+
+                <div class="wish-controls">
+                  <span style="font-size:11px;color:var(--muted);">목표가</span>
+                  <div style="display:inline-flex;align-items:center;gap:4px;">
+                    <input type="number" class="mini-input" data-wish-act="target" data-id="${escapeHtml(w.id)}" value="${w.targetPrice || ''}" placeholder="원" />
+                  </div>
+                </div>
+              </div>
+            `;
+          })
+          .join('');
+
+        container.querySelectorAll('[data-wish-act="toggle"]').forEach((el) => {
+          el.addEventListener('change', () => {
+            const w = state.wishlist.find((x) => x.id === el.dataset.id);
+            if (!w) return;
+            w.enabled = el.checked;
+            saveState();
+            renderWishlist();
+          });
+        });
+
+        container.querySelectorAll('[data-wish-act="delete"]').forEach((el) => {
+          el.addEventListener('click', () => {
+            state.wishlist = state.wishlist.filter((x) => x.id !== el.dataset.id);
+            saveState();
+            renderWishlist();
+            renderResults();
+          });
+        });
+
+        container.querySelectorAll('[data-wish-act="target"]').forEach((el) => {
+          el.addEventListener('change', () => {
+            const w = state.wishlist.find((x) => x.id === el.dataset.id);
+            if (!w) return;
+            const val = Number(el.value);
+            w.targetPrice = val > 0 ? Math.round(val) : null;
+            saveState();
+          });
+        });
+      }
+
+      function renderRegionsAndPins() {
+        const grid = document.getElementById('regionToggleGrid');
+        const pointCounter = document.getElementById('selectedPointCountLabel');
+        const pinChips = document.getElementById('customPinChips');
+
+        if (pointCounter) {
+          pointCounter.textContent = String(collectScanPoints().length);
+        }
+
+        if (grid) {
+          grid.innerHTML = REGIONS.map((r) => {
+            const checked = state.selectedRegionIds.includes(r.id);
+            const ptCount = generateRegionGridPoints(r, state.gridStepKm).length;
+            return `
+              <label class="region-toggle ${checked ? 'checked' : ''}">
+                <span style="display:flex;align-items:center;gap:6px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+                  <input type="checkbox" data-region-id="${escapeHtml(r.id)}" ${checked ? 'checked' : ''} />
+                  <span>${escapeHtml(r.label)}</span>
+                </span>
+                <span class="badge">${ptCount}</span>
+              </label>
+            `;
+          }).join('');
+
+          grid.querySelectorAll('input[data-region-id]').forEach((chk) => {
+            chk.addEventListener('change', () => {
+              const id = chk.dataset.regionId;
+              if (chk.checked) {
+                if (!state.selectedRegionIds.includes(id)) state.selectedRegionIds.push(id);
+              } else {
+                state.selectedRegionIds = state.selectedRegionIds.filter((x) => x !== id);
+              }
+              saveState();
+              renderRegionsAndPins();
+            });
+          });
+        }
+
+        if (pinChips) {
+          if (state.customPins.length === 0) {
+            pinChips.innerHTML = `<span style="font-size:11px;color:var(--muted);">등록된 커스텀 핀이 없습니다.</span>`;
+          } else {
+            pinChips.innerHTML = state.customPins
+              .map(
+                (pin, idx) => `
+                  <span class="pin-chip">
+                    <span>📌 ${escapeHtml(pin)}</span>
+                    <button type="button" data-pin-idx="${idx}" title="삭제">×</button>
+                  </span>
+                `
+              )
+              .join('');
+
+            pinChips.querySelectorAll('button[data-pin-idx]').forEach((btn) => {
+              btn.addEventListener('click', () => {
+                const idx = Number(btn.dataset.pinIdx);
+                state.customPins.splice(idx, 1);
+                saveState();
+                renderRegionsAndPins();
+              });
+            });
+          }
+        }
+      }
+
+      function getFilteredAndSortedStores() {
+        const q = String(state.searchText || '').trim().toLowerCase();
+        const list = [];
+
+        for (const st of Object.values(state.storeMap)) {
+          if (!st || !st.items) continue;
+          const items = Object.values(st.items);
+          if (items.length === 0) continue;
+
+          if (state.regionFilter === 'seoul') {
+            if (!(typeof st.regionId === 'string' && st.regionId.startsWith('seoul_'))) continue;
+          } else if (state.regionFilter !== 'all') {
+            if (st.regionId !== state.regionFilter) continue;
+          }
+
+          if (state.liquorOnly && !st.isLiquorSpecial && !st.hasWine25) {
+            continue;
+          }
+
+          if (q) {
+            const hay = `${st.storeName} ${st.address} ${items.map((i) => `${i.productName} ${i.wishName}`).join(' ')}`.toLowerCase();
+            if (!hay.includes(q)) continue;
+          }
+
+          list.push({
+            store: st,
+            items,
+            totalQty: items.reduce((s, x) => s + (Number(x.qty) || 0), 0),
+            kindCount: items.length
+          });
+        }
+
+        list.sort((a, b) => {
+          if (b.kindCount !== a.kindCount) return b.kindCount - a.kindCount;
+          return b.totalQty - a.totalQty;
+        });
+
+        return list;
+      }
+
+      function ensureMapInitialized() {
+        const container = document.getElementById('radarMap');
+        if (!container || typeof L === 'undefined') return null;
+        if (!radarMap) {
+          radarMap = L.map(container, {
+            center: [37.5665, 126.9780],
+            zoom: 11,
+            zoomControl: true
+          });
+          L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19,
+            attribution: '&copy; OpenStreetMap contributors'
+          }).addTo(radarMap);
+          radarMarkersLayer = L.layerGroup().addTo(radarMap);
+        }
+        return radarMap;
+      }
+
+      function fitMapToCurrentMarkers() {
+        if (!radarMap || !radarMarkersLayer) return;
+        const markers = radarMarkersLayer.getLayers();
+        if (markers.length === 0) {
+          radarMap.setView([37.5665, 126.9780], 10);
+          return;
+        }
+        const group = L.featureGroup(markers);
+        radarMap.fitBounds(group.getBounds().pad(0.18), { maxZoom: 15 });
+      }
+
+      function renderMapView(entries, autoFit = false) {
+        const countEl = document.getElementById('mapMarkerCountText');
+        if (countEl) {
+          countEl.textContent = `표시 매장 ${entries.length}개`;
+        }
+        const map = ensureMapInitialized();
+        if (!map || !radarMarkersLayer) return;
+
+        radarMarkersLayer.clearLayers();
+        markerByStoreCode = {};
+
+        for (const { store, items, totalQty, kindCount } of entries) {
+          const pos = resolvePlotCoords(store);
+          const isMulti = kindCount >= 2;
+          const pinClass = isMulti ? 'multi' : (store.isLiquorSpecial ? 'liquor' : '');
+          const icon = L.divIcon({
+            className: '',
+            html: `<div class="radar-pin ${pinClass}">🥃 ${totalQty}</div>`,
+            iconSize: [0, 0]
+          });
+
+          const naverMapUrl = `https://map.naver.com/p/search/${encodeURIComponent(`GS25 ${store.storeName}`)}`;
+          const kakaoMapUrl = `https://map.kakao.com/link/search/${encodeURIComponent(`GS25 ${store.storeName}`)}`;
+          const itemsHtml = items
+            .map(
+              (it) => `
+                <div style="display:flex;justify-content:space-between;gap:8px;padding:4px 0;border-bottom:1px dashed rgba(148,163,184,0.18);">
+                  <span style="font-weight:600;color:#f1f5f9;">${escapeHtml(it.productName)}</span>
+                  <span style="color:#6ee7b7;font-weight:800;white-space:nowrap;">${it.qty}병</span>
+                </div>
+              `
+            )
+            .join('');
+
+          const popupHtml = `
+            <div>
+              <div style="font-size:13.5px;font-weight:800;color:#fbbf24;margin-bottom:2px;">GS25 ${escapeHtml(store.storeName)}</div>
+              <div style="font-size:11px;color:#94a3b8;margin-bottom:6px;">
+                ${escapeHtml(store.address)}${pos.isApprox ? ' (검색 기준 대략 위치)' : ''}
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px;">
+                ${isMulti ? `<span class="badge badge-amber">🔥 멀티 ${kindCount}종</span>` : ''}
+                ${store.isLiquorSpecial ? `<span class="badge badge-purple">🥃 양주특화</span>` : ''}
+                <span class="badge badge-green">총 ${totalQty}병</span>
+              </div>
+              <div style="margin-bottom:8px;">${itemsHtml}</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <a href="${naverMapUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-green" style="color:#6ee7b7;">네이버 지도</a>
+                <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-amber-outline" style="color:#fcd34d;">카카오맵</a>
+              </div>
+            </div>
+          `;
+
+          const marker = L.marker([pos.lat, pos.lng], { icon }).bindPopup(popupHtml);
+          marker.addTo(radarMarkersLayer);
+          markerByStoreCode[store.storeCode] = marker;
+        }
+
+        setTimeout(() => {
+          map.invalidateSize();
+          if (autoFit) {
+            fitMapToCurrentMarkers();
+          }
+        }, 60);
+      }
+
+      function focusStoreOnMap(storeCode) {
+        const mapSection = document.getElementById('heroMapSection');
+        if (mapSection) {
+          mapSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        setTimeout(() => {
+          const marker = markerByStoreCode[storeCode];
+          if (radarMap && marker) {
+            radarMap.invalidateSize();
+            radarMap.setView(marker.getLatLng(), 15, { animate: true });
+            marker.openPopup();
+          }
+        }, 250);
+      }
+
+      function renderResults(autoFitMap = false) {
+        const isSingleTab = state.viewTab === 'single';
+        const filterBar = document.getElementById('standardFiltersBar');
+        const resultsBox = document.getElementById('resultsContainer');
+        const singleBox = document.getElementById('singleLookupPanel');
+
+        if (filterBar) filterBar.style.display = isSingleTab ? 'none' : 'flex';
+        if (resultsBox) resultsBox.style.display = isSingleTab ? 'none' : 'flex';
+        if (singleBox) singleBox.style.display = isSingleTab ? 'flex' : 'none';
+
+        document.querySelectorAll('.tab-btn[data-view-tab]').forEach((btn) => {
+          btn.classList.toggle('active', btn.dataset.viewTab === state.viewTab);
+        });
+
+        const entries = getFilteredAndSortedStores();
+        renderMapView(entries, autoFitMap);
+
+        if (isSingleTab) return;
+
+        const filterBadge = document.getElementById('activeFilterBadge');
+        const summaryBadge = document.getElementById('resultSummaryBadge');
+
+        const regionLabelMap = {
+          all: '전체 수도권',
+          seoul: '서울 전역',
+          seoul_se: '서울 강남·동남권',
+          seoul_sw: '서울 강서·서남권',
+          seoul_nw: '서울 도심·서북권',
+          seoul_ne: '서울 동북권',
+          gimpo: '김포시 (하성면 포함)',
+          ilsan: '일산·고양',
+          paju: '파주시',
+          incheon: '인천시'
+        };
+        if (filterBadge) {
+          filterBadge.textContent = `권역: ${regionLabelMap[state.regionFilter] || state.regionFilter}`;
+        }
+
+        const totalBottles = entries.reduce((sum, e) => sum + e.totalQty, 0);
+        if (summaryBadge) {
+          summaryBadge.textContent = `${entries.length}개 매장 · ${totalBottles}병`;
+        }
+
+        if (!resultsBox) return;
+
+        if (entries.length === 0) {
+          resultsBox.innerHTML = `
+            <div class="empty-state">
+              <div style="font-size:24px;margin-bottom:8px;">🥃</div>
+              <div style="font-weight:700;color:var(--text);margin-bottom:4px;">표시할 재고 매장이 없습니다.</div>
+              <div style="font-size:12px;">위시리스트와 권역을 확인한 뒤 <strong>전지역 스캔 시작</strong>을 눌러보세요.</div>
+            </div>
+          `;
+          return;
+        }
+
+        if (state.viewTab === 'store') {
+          resultsBox.innerHTML = entries
+            .map(({ store, items, totalQty, kindCount }) => {
+              const isMulti = kindCount >= 2;
+              const naverMapUrl = `https://map.naver.com/p/search/${encodeURIComponent(`GS25 ${store.storeName}`)}`;
+              const kakaoMapUrl = `https://map.kakao.com/link/search/${encodeURIComponent(`GS25 ${store.storeName}`)}`;
+
+              return `
+                <article class="store-card ${isMulti ? 'multi' : ''}">
+                  <div class="store-head">
+                    <div>
+                      <div class="store-title-row">
+                        <span>GS25 ${escapeHtml(store.storeName)}</span>
+                        ${isMulti ? `<span class="badge badge-amber">🔥 멀티보유 ${kindCount}종</span>` : ''}
+                        ${store.isLiquorSpecial ? `<span class="badge badge-purple">🥃 양주/와인특화</span>` : ''}
+                        ${store.hasWine25 ? `<span class="badge badge-green">와인25+</span>` : ''}
+                      </div>
+                      <div class="store-addr">${escapeHtml(store.address)}</div>
+                    </div>
+                    <span class="badge badge-green">총 ${totalQty}병</span>
+                  </div>
+
+                  <div class="stock-items">
+                    ${items
+                      .map((it) => {
+                        const naverQuery = cleanProductName(it.productName || it.wishName) || buildSafeKeyword(it.wishName);
+                        const naverUrl = `https://search.shopping.naver.com/search/all?query=${encodeURIComponent(naverQuery)}`;
+
+                        return `
+                          <div class="stock-row">
+                            <div style="min-width:0;flex:1;">
+                              <strong style="font-size:13px;">${escapeHtml(it.productName)}</strong>
+                              <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px;font-size:11.5px;color:var(--muted);">
+                                ${it.targetPrice ? `<span>목표가 ${fmtWon(it.targetPrice)}</span>` : ''}
+                                <a href="${naverUrl}" target="_blank" rel="noopener noreferrer" style="color:var(--blue);text-decoration:none;font-weight:700;">네이버 시세↗</a>
+                              </div>
+                            </div>
+                            <span class="badge badge-green">${it.qty}병 남음</span>
+                          </div>
+                        `;
+                      })
+                      .join('')}
+                  </div>
+
+                  <div class="store-actions">
+                    <button type="button" class="btn btn-sm" data-focus-map-code="${escapeHtml(store.storeCode)}">📍 지도에서 보기</button>
+                    <a href="${naverMapUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-green">🗺️ 네이버 지도</a>
+                    <a href="${kakaoMapUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-amber-outline">📍 카카오맵</a>
+                    ${store.phone ? `<a href="tel:${escapeHtml(store.phone)}" class="btn btn-sm">📞 ${escapeHtml(store.phone)}</a>` : ''}
+                  </div>
+                </article>
+              `;
+            })
+            .join('');
+
+          resultsBox.querySelectorAll('button[data-focus-map-code]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+              focusStoreOnMap(btn.dataset.focusMapCode);
+            });
+          });
+        } else {
+          const grouped = {};
+          for (const { store, items } of entries) {
+            for (const it of items) {
+              if (!grouped[it.wishId]) {
+                grouped[it.wishId] = {
+                  wishId: it.wishId,
+                  productName: it.productName || it.wishName,
+                  targetPrice: it.targetPrice,
+                  rows: []
+                };
+              }
+              grouped[it.wishId].rows.push({ store, qty: it.qty });
+            }
+          }
+
+          const groups = Object.values(grouped);
+          resultsBox.innerHTML = groups
+            .map((grp) => {
+              const sortedRows = grp.rows.slice().sort((a, b) => b.qty - a.qty);
+
+              return `
+                <article class="store-card">
+                  <div class="store-head">
+                    <div>
+                      <div class="store-title-row">🥃 ${escapeHtml(grp.productName)}</div>
+                      <div class="store-addr">
+                        ${grp.targetPrice ? `목표가 ${fmtWon(grp.targetPrice)}` : '목표가 미설정'}
+                      </div>
+                    </div>
+                    <span class="badge badge-green">${sortedRows.length}개 매장</span>
+                  </div>
+
+                  <div class="stock-items">
+                    ${sortedRows
+                      .map(({ store, qty }) => {
+                        const mapUrl = `https://map.naver.com/p/search/${encodeURIComponent(`GS25 ${store.storeName}`)}`;
+                        return `
+                          <div class="stock-row">
+                            <div style="min-width:0;">
+                              <strong>GS25 ${escapeHtml(store.storeName)}</strong>
+                              <div style="font-size:11.5px;color:var(--muted);">${escapeHtml(store.address)}</div>
+                            </div>
+                            <div style="display:flex;align-items:center;gap:6px;">
+                              <span class="badge badge-green">${qty}병</span>
+                              <a href="${mapUrl}" target="_blank" rel="noopener noreferrer" class="btn btn-sm">지도</a>
+                            </div>
+                          </div>
+                        `;
+                      })
+                      .join('')}
+                  </div>
+                </article>
+              `;
+            })
+            .join('');
+        }
+      }
+
+      function renderLogModal() {
+        const box = document.getElementById('logViewerBox');
+        const epInput = document.getElementById('inpMcpEndpoint');
+        const snapInput = document.getElementById('inpSnapshotUrl');
+        if (epInput && document.activeElement !== epInput) {
+          epInput.value = state.endpoint;
+        }
+        if (snapInput && document.activeElement !== snapInput) {
+          snapInput.value = state.snapshotUrl || '';
+        }
+        if (box) {
+          box.textContent = state.logs.length > 0 ? state.logs.join('\n\n') : '기록된 로그가 없습니다.';
+        }
+      }
+
+      async function handleGs25ProductSearch() {
+        const inp = document.getElementById('inpProductSearch');
+        const out = document.getElementById('productSearchResults');
+        if (!inp || !out) return;
+
+        const keyword = buildSafeKeyword(inp.value);
+        out.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:8px;">'${escapeHtml(keyword)}' 검색 중...</div>`;
+
+        try {
+          const res = await callTool('search_products', {
+            service: 'gs25',
+            keyword,
+            limit: 15
+          });
+          const items = extractProductArray(res);
+          if (items.length === 0) {
+            out.innerHTML = `<div style="font-size:12px;color:var(--muted);padding:8px;">'${escapeHtml(keyword)}'에 대한 GS25 상품이 없습니다.</div>`;
+            return;
+          }
+
+          out.innerHTML = items
+            .map((prod, idx) => {
+              const officialName = extractProductName(prod, `${keyword} #${idx + 1}`);
+              const code = String(prod.itemCode || prod.code || prod.sku || '');
+              const thumb = String(prod.imageUrl || prod.imgUrl || prod.thumbnail || '');
+              const fallbackThumb = 'https://placehold.co/38x38/141f35/fbbf24?text=GS25';
+
+              return `
+                <div class="search-item" data-search-row-idx="${idx}">
+                  <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                    <img class="search-thumb" src="${escapeHtml(thumb || fallbackThumb)}" alt="${escapeHtml(officialName)}" onerror="this.onerror=null;this.src='${fallbackThumb}';" />
+                    <div style="min-width:0;">
+                      <div style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(officialName)}">${escapeHtml(officialName)}</div>
+                      <div style="font-size:11px;color:var(--muted);">
+                        ${code ? `코드 ${escapeHtml(code)}` : `검색어: ${escapeHtml(buildSafeKeyword(officialName))}`}
+                      </div>
+                    </div>
+                  </div>
+                  <button type="button" class="btn btn-sm btn-primary" data-add-prod-idx="${idx}">추가</button>
+                </div>
+              `;
+            })
+            .join('');
+
+          out.querySelectorAll('[data-search-row-idx]').forEach((rowEl) => {
+            rowEl.addEventListener('click', (ev) => {
+              if (ev.target && ev.target.closest('a')) return;
+              const idx = Number(rowEl.dataset.searchRowIdx);
+              const prod = items[idx];
+              if (!prod) return;
+              const officialName = extractProductName(prod, keyword);
+              const code = String(prod.itemCode || prod.code || prod.sku || '').trim();
+              const exists = state.wishlist.find(
+                (w) => w.name === officialName || (code && w.itemCode && w.itemCode === code)
+              );
+              if (!exists) {
+                state.wishlist.unshift({
+                  id: `w_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                  name: officialName,
+                  keyword: buildSafeKeyword(officialName),
+                  itemCode: code,
+                  enabled: true,
+                  targetPrice: null
+                });
+              } else {
+                exists.enabled = true;
+              }
+              saveState();
+              renderWishlist();
+              showToast(`'${officialName}' 위시리스트에 추가됨`, 'success');
+            });
+          });
+        } catch (err) {
+          addLog('SEARCH_ERR', err.message || String(err));
+          out.innerHTML = `<div style="font-size:12px;color:#fca5a5;padding:8px;">검색 오류: ${escapeHtml(err.message || String(err))}</div>`;
+        }
+      }
+
+      async function handleSingleLookup(overrideSvc, overrideKw, overrideLoc) {
+        const svc = overrideSvc || document.getElementById('selSingleService')?.value || 'gs25';
+        const rawKw = overrideKw !== undefined ? overrideKw : (document.getElementById('inpSingleKeyword')?.value || '');
+        const loc = overrideLoc !== undefined ? overrideLoc : (document.getElementById('inpSingleLocation')?.value || '강남');
+        const out = document.getElementById('singleJsonOutput');
+        if (!out) return;
+
+        const keyword = buildSafeKeyword(rawKw || '맥캘란');
+        out.textContent = `'${svc}' / '${keyword}' / '${loc}' 조회 중...`;
+        setLiveDiag(`단일 조회 실행 중: ${svc} / ${keyword} / ${loc}`);
+
+        try {
+          await ensureConnected(false);
+          const { payload: invRes, args } = await callCheckInventorySmart(svc, keyword, loc, '', 20);
+          const stores = extractStoresFromResponse(invRes);
+          const stocked = stores.filter((s) => extractStockQty(s) > 0).length;
+          setLiveDiag(`단일 조회 완료: ${keyword} @ ${loc} → 매장 ${stores.length}개 응답 (재고 ${stocked}개)`);
+          out.textContent = JSON.stringify(
+            { requestArgs: args, summary: { rawStores: stores.length, stockedStores: stocked }, inventory: invRes },
+            null,
+            2
+          );
+        } catch (err) {
+          const errMsg = err.message || String(err);
+          setLiveDiag(`단일 조회 오류: ${errMsg}`, true);
+          out.textContent = `조회 오류: ${errMsg}`;
+        }
+      }
+
+      function bindEvents() {
+        document.getElementById('btnStartScan')?.addEventListener('click', () => {
+          startFullScan().catch((err) => addLog('SCAN_ERR', err.message || String(err)));
+        });
+
+        document.getElementById('btnMapRescanNow')?.addEventListener('click', () => {
+          startFullScan().catch((err) => addLog('SCAN_ERR', err.message || String(err)));
+        });
+
+        document.getElementById('btnStopScan')?.addEventListener('click', () => {
+          state.stopRequested = true;
+          document.getElementById('btnStopScan').disabled = true;
+          showToast('중단 신호를 보냈습니다...', 'info');
+        });
+
+        document.getElementById('btnRetryFailed')?.addEventListener('click', () => {
+          retryFailedOnly().catch((err) => addLog('RETRY_ERR', err.message || String(err)));
+        });
+
+        const chkAuto = document.getElementById('chkAutoScan');
+        if (chkAuto) {
+          chkAuto.checked = state.autoScan;
+          chkAuto.addEventListener('change', () => {
+            state.autoScan = chkAuto.checked;
+            scheduleNextAutoScan();
+            saveState();
+            tickCountdown();
+            showToast(
+              state.autoScan ? `자동 전지역 스캔 켜짐 (${state.intervalMin}분 주기)` : '자동 스캔 꺼짐',
+              state.autoScan ? 'success' : 'info'
+            );
+          });
+        }
+
+        const selInterval = document.getElementById('selScanInterval');
+        if (selInterval) {
+          selInterval.value = String(state.intervalMin);
+          selInterval.addEventListener('change', () => {
+            state.intervalMin = Number(selInterval.value) || 60;
+            if (state.autoScan) scheduleNextAutoScan();
+            saveState();
+            tickCountdown();
+          });
+        }
+
+        const selConc = document.getElementById('selConcurrency');
+        if (selConc) {
+          selConc.value = String(state.concurrency);
+          selConc.addEventListener('change', () => {
+            state.concurrency = Number(selConc.value) || 1;
+            saveState();
+          });
+        }
+
+        const selGrid = document.getElementById('selGridDensity');
+        if (selGrid) {
+          selGrid.value = Number(state.gridStepKm).toFixed(1);
+          selGrid.addEventListener('change', () => {
+            state.gridStepKm = Number(selGrid.value) || 3.0;
+            saveState();
+            renderRegionsAndPins();
+            showToast(`격자 밀도 변경: ${state.gridStepKm}km 간격 (${collectScanPoints().length}포인트)`, 'info');
+          });
+        }
+
+        document.getElementById('btnSearchProducts')?.addEventListener('click', () => {
+          handleGs25ProductSearch().catch((err) => addLog('SEARCH_ERR', err.message || String(err)));
+        });
+        document.getElementById('inpProductSearch')?.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            handleGs25ProductSearch().catch((err) => addLog('SEARCH_ERR', err.message || String(err)));
+          }
+        });
+
+        document.getElementById('btnToggleAllWish')?.addEventListener('click', () => {
+          const anyEnabled = state.wishlist.some((w) => w.enabled);
+          state.wishlist.forEach((w) => {
+            w.enabled = !anyEnabled;
+          });
+          saveState();
+          renderWishlist();
+        });
+
+        document.getElementById('btnResetWish')?.addEventListener('click', () => {
+          state.wishlist = cloneData(DEFAULT_WISHLIST);
+          saveState();
+          renderWishlist();
+          renderResults();
+          showToast('위시리스트를 v11 기본값으로 복원했습니다.', 'info');
+        });
+
+        document.getElementById('btnAllRegions')?.addEventListener('click', () => {
+          state.selectedRegionIds = REGIONS.map((r) => r.id);
+          saveState();
+          renderRegionsAndPins();
+        });
+
+        document.getElementById('btnClearRegions')?.addEventListener('click', () => {
+          state.selectedRegionIds = [];
+          saveState();
+          renderRegionsAndPins();
+        });
+
+        document.getElementById('btnAddCustomPin')?.addEventListener('click', () => {
+          const inp = document.getElementById('inpCustomPin');
+          if (!inp) return;
+          const val = inp.value.trim();
+          if (!val) return;
+          if (!state.customPins.includes(val)) {
+            state.customPins.push(val);
+            saveState();
+            renderRegionsAndPins();
+            showToast(`커스텀 핀 '${val}' 추가됨`, 'success');
+          }
+          inp.value = '';
+        });
+
+        document.querySelectorAll('.tab-btn[data-view-tab]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            state.viewTab = btn.dataset.viewTab;
+            renderResults(false);
+          });
+        });
+
+        document.getElementById('btnFitMapBounds')?.addEventListener('click', () => {
+          fitMapToCurrentMarkers();
+        });
+
+        document.getElementById('btnLoadSnapshotUrl')?.addEventListener('click', () => {
+          const inp = document.getElementById('inpSnapshotUrl');
+          state.snapshotUrl = String(inp?.value || '').trim();
+          saveState();
+          if (state.snapshotUrl) {
+            loadExternalSnapshot(true).catch(() => {});
+          } else {
+            showToast('외부 스냅샷 URL을 비웠습니다.', 'info');
+          }
+        });
+
+        const chkLiquor = document.getElementById('chkLiquorOnlyFilter');
+        if (chkLiquor) {
+          chkLiquor.checked = state.liquorOnly;
+          chkLiquor.addEventListener('change', () => {
+            state.liquorOnly = chkLiquor.checked;
+            renderResults();
+          });
+        }
+
+        document.getElementById('inpResultSearch')?.addEventListener('input', (e) => {
+          state.searchText = e.target.value;
+          renderResults();
+        });
+
+        document.getElementById('btnClearResults')?.addEventListener('click', () => {
+          state.storeMap = {};
+          state.failedTasks = [];
+          state.stats.successPoints = 0;
+          state.stats.saturatedSplits = 0;
+          state.stats.retriedPoints = 0;
+          state.stats.failedPoints = 0;
+          state.stats.doneSteps = 0;
+          state.stats.totalSteps = 0;
+          state.stats.currentLabel = '결과가 초기화되었습니다.';
+          saveState();
+          updateProgressUI();
+          renderSummaryDashboard();
+          renderResults();
+          showToast('탐지 결과를 초기화했습니다.', 'info');
+        });
+
+        document.getElementById('btnRunSingleLookup')?.addEventListener('click', () => {
+          handleSingleLookup().catch((err) => addLog('SINGLE_ERR', err.message || String(err)));
+        });
+
+        document.getElementById('btnQuickHealthTest')?.addEventListener('click', () => {
+          const svcEl = document.getElementById('selSingleService');
+          const kwEl = document.getElementById('inpSingleKeyword');
+          const locEl = document.getElementById('inpSingleLocation');
+          if (svcEl) svcEl.value = 'gs25';
+          if (kwEl) kwEl.value = '오감자';
+          if (locEl) locEl.value = '강남';
+          handleSingleLookup('gs25', '오감자', '강남').catch((err) => addLog('HEALTH_ERR', err.message || String(err)));
+        });
+
+        const modal = document.getElementById('logModal');
+        document.getElementById('btnOpenLogModal')?.addEventListener('click', () => {
+          renderLogModal();
+          modal?.classList.add('open');
+        });
+        document.getElementById('btnCloseLogModal')?.addEventListener('click', () => {
+          modal?.classList.remove('open');
+        });
+        modal?.addEventListener('click', (e) => {
+          if (e.target === modal) modal.classList.remove('open');
+        });
+
+        document.getElementById('btnReconnectMcp')?.addEventListener('click', async () => {
+          const epInp = document.getElementById('inpMcpEndpoint');
+          if (epInp && epInp.value.trim()) {
+            state.endpoint = epInp.value.trim();
+            state.sessionId = null;
+            saveState();
+          }
+          const ok = await ensureConnected(true);
+          showToast(ok ? 'MCP 서버에 연결되었습니다.' : 'MCP 서버 연결에 실패했습니다.', ok ? 'success' : 'error');
+        });
+
+        document.getElementById('btnClearLogs')?.addEventListener('click', () => {
+          state.logs = [];
+          renderLogModal();
+        });
+      }
+
+      loadState();
+      bindEvents();
+      if (state.autoScan && !state.nextScanAt) {
+        scheduleNextAutoScan();
+      }
+      renderLastScanBadge();
+      updateProgressUI();
+      renderSummaryDashboard();
+      renderWishlist();
+      renderRegionsAndPins();
+      renderResults(true);
+      renderLogModal();
+      tickCountdown();
+      setInterval(tickCountdown, 1000);
+      loadExternalSnapshot(false).catch(() => {});
+      ensureConnected(false)
+        .then(async (ok) => {
+          const intervalMs = Number(state.intervalMin || 60) * 60 * 1000;
+          const isStale = state.lastScanAt && (Date.now() - state.lastScanAt >= intervalMs);
+          if (ok && state.autoScan && isStale && !state.scanning) {
+            showToast('마지막 스캔 후 1시간이 지나 백그라운드 자동 갱신을 시작합니다.', 'info');
+            startFullScan().catch((err) => addLog('AUTO_STALE_SCAN_ERR', err.message || String(err)));
+          }
+        })
+        .catch(() => {});
+    })();
+  </script>
+</body>
+</html>
