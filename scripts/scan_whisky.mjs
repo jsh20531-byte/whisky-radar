@@ -1,349 +1,440 @@
 /**
- * GS25 위스키 재고 초정밀 2.0km 격자 스캔 스크립트 (포화 격자 자동 4분할 반영)
+ * GS25 위스키 재고 초정밀 2.0km 격자 스캔 스크립트 (HTML v11 MCP 프로토콜·포화 4분할 동일 적용)
  * 실행: node scripts/scan_whisky.mjs
  */
 import fs from "node:fs/promises";
 import path from "node:path";
 
-const DEFAULT_API_URL =
-  process.env.GS25_INVENTORY_API_URL ||
-  "https://mcp.gs25.example.com/api/inventory/check";
+const MCP_ENDPOINT = process.env.GS25_MCP_ENDPOINT || "https://mcp.aka.page/mcp";
+const GRID_STEP_KM = 2.0;
+const MAX_STORE_LIMIT = 20;
+const STEP_DELAY_MS = 220;
 
-const STORE_LIMIT = 20;
-const GRID_SPACING_KM = 2.0;
-const STEP_LAT_2KM = 0.018;
-const STEP_LNG_2KM = 0.0226;
-const MAX_SPLIT_DEPTH = 2;
-const CONCURRENCY = 6;
-const REQUEST_TIMEOUT_MS = 12000;
-
-const WHISKY_TARGETS = [
-  { code: "MACALLAN_110_PROOF", name: "맥캘란 셰리 오크 110 프루프", keywords: ["맥캘란 110", "110 프루프"] },
-];
-
-const COVERAGE_BOXES = [
+const REGIONS = [
   {
-    region: "서울",
-    zone: "서울전역",
-    minLat: 37.445,
-    maxLat: 37.701,
-    minLng: 126.795,
-    maxLng: 127.182
+    id: "seoul_se",
+    group: "seoul",
+    subZone: "강남·동남권",
+    label: "서울 강남·동남권",
+    box: { minLat: 37.460, maxLat: 37.565, minLng: 126.985, maxLng: 127.170 },
+    fallbackKeyword: "강남"
   },
   {
-    region: "김포",
-    zone: "김포전역",
-    minLat: 37.555,
-    maxLat: 37.735,
-    minLng: 126.525,
-    maxLng: 126.805
+    id: "seoul_sw",
+    group: "seoul",
+    subZone: "강서·서남권",
+    label: "서울 강서·서남권",
+    box: { minLat: 37.450, maxLat: 37.575, minLng: 126.800, maxLng: 126.980 },
+    fallbackKeyword: "영등포"
   },
   {
-    region: "일산",
-    zone: "일산전역",
-    minLat: 37.605,
-    maxLat: 37.715,
-    minLng: 126.715,
-    maxLng: 126.915
+    id: "seoul_nw",
+    group: "seoul",
+    subZone: "도심·서북권",
+    label: "서울 도심·서북권",
+    box: { minLat: 37.520, maxLat: 37.645, minLng: 126.875, maxLng: 127.015 },
+    fallbackKeyword: "마포"
   },
   {
-    region: "파주",
-    zone: "파주전역",
-    minLat: 37.705,
-    maxLat: 37.865,
-    minLng: 126.685,
-    maxLng: 126.925
+    id: "seoul_ne",
+    group: "seoul",
+    subZone: "동북권",
+    label: "서울 동북권",
+    box: { minLat: 37.530, maxLat: 37.680, minLng: 127.015, maxLng: 127.110 },
+    fallbackKeyword: "성수"
   },
   {
-    region: "인천",
-    zone: "인천전역",
-    minLat: 37.345,
-    maxLat: 37.595,
-    minLng: 126.575,
-    maxLng: 126.785
+    id: "gimpo",
+    group: "gimpo",
+    subZone: "김포시(하성면 포함)",
+    label: "김포시 (하성면 포함)",
+    box: { minLat: 37.590, maxLat: 37.730, minLng: 126.535, maxLng: 126.780 },
+    fallbackKeyword: "김포",
+    anchors: [
+      { label: "김포 하성면 중심", queryLocation: "하성", lat: 37.7124, lng: 126.6314 },
+      { label: "김포 장기·운양", queryLocation: "장기동", lat: 37.6480, lng: 126.6780 },
+      { label: "김포 구래·마산", queryLocation: "구래", lat: 37.6462, lng: 126.6254 }
+    ]
+  },
+  {
+    id: "ilsan",
+    group: "ilsan",
+    subZone: "일산·고양",
+    label: "일산·고양",
+    box: { minLat: 37.620, maxLat: 37.705, minLng: 126.725, maxLng: 126.905 },
+    fallbackKeyword: "일산"
+  },
+  {
+    id: "paju",
+    group: "paju",
+    subZone: "파주시",
+    label: "파주시",
+    box: { minLat: 37.700, maxLat: 37.860, minLng: 126.710, maxLng: 126.810 },
+    fallbackKeyword: "파주"
+  },
+  {
+    id: "incheon",
+    group: "incheon",
+    subZone: "인천시",
+    label: "인천시",
+    box: { minLat: 37.380, maxLat: 37.615, minLng: 126.620, maxLng: 126.750 },
+    fallbackKeyword: "인천"
   }
 ];
 
-function build2KmSeedCells() {
-  const cells = [];
-  const seen = new Set();
+const DEFAULT_WISHLIST = [
+  { id: "w_mac110", name: "맥캘란셰리오크110프루프", keyword: "맥캘란셰리오크110프루프", itemCode: "", enabled: true, targetPrice: 380000 },
+];
 
-  for (const box of COVERAGE_BOXES) {
-    let rowIdx = 0;
-    for (let lat = box.minLat; lat <= box.maxLat + 1e-9; lat += STEP_LAT_2KM) {
-      rowIdx += 1;
-      let colIdx = 0;
-      for (let lng = box.minLng; lng <= box.maxLng + 1e-9; lng += STEP_LNG_2KM) {
-        colIdx += 1;
-        const rLat = Number(lat.toFixed(6));
-        const rLng = Number(lng.toFixed(6));
-        const dedupKey = `${rLat.toFixed(4)}_${rLng.toFixed(4)}`;
-        if (seen.has(dedupKey)) continue;
-        seen.add(dedupKey);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-        cells.push({
-          region: box.region,
-          zone: box.zone,
-          label: `${box.region}-2km-R${rowIdx}C${colIdx}`,
-          lat: rLat,
-          lng: rLng,
-          dLat: STEP_LAT_2KM,
-          dLng: STEP_LNG_2KM,
-          depth: 0
-        });
-      }
+function cleanProductName(raw) {
+  if (!raw) return "";
+  return String(raw)
+    .replace(/^[^)\]]*[\)\]]\s*/g, "")
+    .replace(/^(특화|기획|한정|행사|신상|단독|GS25|GS|PB|디앤피)\s*[\)\]\-:]?\s*/gi, "")
+    .replace(/[\[\(][^\]\)]*[\]\)]/g, " ")
+    .replace(/\b\d+(\.\d+)?\s*(ml|mL|ML|l|L|도|%)\b/gi, " ")
+    .replace(/\d+(ml|ML|L)/gi, " ")
+    .replace(/[^\w가-힣\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function buildSafeKeyword(wishOrText) {
+  if (typeof wishOrText === "string") {
+    const cleaned = cleanProductName(wishOrText) || wishOrText.replace(/[^\w가-힣\s]/g, " ").trim();
+    return cleaned.length > 0 ? cleaned.slice(0, 40) : "위스키";
+  }
+  const candidates = [
+    wishOrText?.keyword,
+    cleanProductName(wishOrText?.name),
+    cleanProductName(wishOrText?.keyword),
+    wishOrText?.name
+  ];
+  for (const c of candidates) {
+    if (typeof c === "string") {
+      const trimmed = c.replace(/[^\w가-힣\s]/g, " ").replace(/\s+/g, " ").trim();
+      if (trimmed.length > 0) return trimmed.slice(0, 40);
+    }
+  }
+  return "위스키";
+}
+
+function detectRegionId(text, fallbackRegionId = "gimpo") {
+  const t = String(text || "");
+  if (/김포|하성|장기|운양|마산|구래|사우|풍무|고촌|통진|양촌|대곶|월곶|걸포|북변|감정/.test(t)) return "gimpo";
+  if (/일산|고양|정발산|백석|대화|탄현|화정|삼송|풍동|향동/.test(t)) return "ilsan";
+  if (/파주|운정|야당|금촌|문산|교하|조리/.test(t)) return "paju";
+  if (/인천|검단|청라|검암|계양|계산|부평|구월|송도|주안|영종/.test(t)) return "incheon";
+  if (/강남|역삼|삼성|선정릉|논현|압구정|청담|대치|개포|서초|반포|방배|양재|송파|잠실|석촌|문정|위례|강동|천호|길동|암사|고덕/.test(t)) return "seoul_se";
+  if (/강서|마곡|화곡|등촌|방화|양천|목동|신정|영등포|여의도|당산|구로|개봉|금천|가산|관악|신림|봉천|동작|사당|상도/.test(t)) return "seoul_sw";
+  if (/종로|혜화|중구|명동|신당|용산|한남|효창|마포|합정|공덕|망원|상암|서대문|신촌|홍제|연희|은평|불광|응암|구파발/.test(t)) return "seoul_nw";
+  if (/성동|성수|왕십리|광진|자양|구의|동대문|전농|장안동|중랑|면목|신내|성북|길음|안암|장위|강북|수유|미아|도봉|창동|방학|노원|상계|공릉/.test(t)) return "seoul_ne";
+  return fallbackRegionId;
+}
+
+function isValidKoreaCoord(lat, lng) {
+  return Number.isFinite(lat) && Number.isFinite(lng) && lat >= 33 && lat <= 39 && lng >= 124 && lng <= 132;
+}
+
+function extractStoreCoords(st, point) {
+  const latCandidates = [st?.latitude, st?.lat, st?.y, st?.storeLat, st?.gpsLat, st?.location?.lat];
+  const lngCandidates = [st?.longitude, st?.lng, st?.x, st?.storeLng, st?.gpsLng, st?.location?.lng];
+  for (let i = 0; i < latCandidates.length; i++) {
+    const la = Number(latCandidates[i]);
+    const ln = Number(lngCandidates[i]);
+    if (isValidKoreaCoord(la, ln)) {
+      return { lat: la, lng: ln, isApprox: false };
+    }
+  }
+  const pLat = Number(point?.lat);
+  const pLng = Number(point?.lng);
+  if (isValidKoreaCoord(pLat, pLng)) {
+    return { lat: pLat, lng: pLng, isApprox: true };
+  }
+  return { lat: null, lng: null, isApprox: true };
+}
+
+function generateRegionGridPoints(region, stepKm = GRID_STEP_KM) {
+  if (!region || !region.box) return [];
+  const safeStep = Math.max(1.5, Math.min(5.0, Number(stepKm) || 2.0));
+  const dLat = safeStep / 111.32;
+  const dLng = safeStep / 88.3;
+  const { minLat, maxLat, minLng, maxLng } = region.box;
+  const points = [];
+  let row = 0;
+
+  for (let lat = minLat; lat <= maxLat + dLat * 0.25; lat += dLat) {
+    row++;
+    let col = 0;
+    const clampedLat = Math.min(lat, maxLat);
+    for (let lng = minLng; lng <= maxLng + dLng * 0.25; lng += dLng) {
+      col++;
+      const clampedLng = Math.min(lng, maxLng);
+      points.push({
+        label: `${region.subZone} 격자(${row}-${col})`,
+        queryLocation: region.fallbackKeyword || region.subZone,
+        lat: Number(clampedLat.toFixed(5)),
+        lng: Number(clampedLng.toFixed(5)),
+        stepLat: dLat,
+        stepLng: dLng,
+        isGrid: true,
+        regionId: region.id
+      });
     }
   }
 
-  return cells;
-}
-
-function parseQty(raw) {
-  if (typeof raw === "number") return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : 0;
-  if (typeof raw === "boolean") return raw ? 1 : 0;
-  if (typeof raw === "string") {
-    const matched = raw.match(/\d+/);
-    return matched ? parseInt(matched[0], 10) : 0;
+  if (Array.isArray(region.anchors)) {
+    for (const anc of region.anchors) {
+      points.push({
+        label: anc.label,
+        queryLocation: anc.queryLocation,
+        lat: anc.lat,
+        lng: anc.lng,
+        stepLat: dLat * 0.8,
+        stepLng: dLng * 0.8,
+        isGrid: true,
+        regionId: region.id
+      });
+    }
   }
-  if (raw && typeof raw === "object") {
-    return parseQty(raw.qty ?? raw.quantity ?? raw.stock ?? raw.count ?? raw.ea ?? 0);
-  }
-  return 0;
+  return points;
 }
 
-function splitCellIntoFour(cell) {
-  const halfLat = cell.dLat / 2;
-  const halfLng = cell.dLng / 2;
-  const offsets = [
-    { suffix: "NW", dLatSign: +1, dLngSign: -1 },
-    { suffix: "NE", dLatSign: +1, dLngSign: +1 },
-    { suffix: "SW", dLatSign: -1, dLngSign: -1 },
-    { suffix: "SE", dLatSign: -1, dLngSign: +1 }
-  ];
-
-  return offsets.map((o) => ({
-    region: cell.region,
-    zone: cell.zone,
-    label: `${cell.label}·${o.suffix}`,
-    lat: Number((cell.lat + o.dLatSign * (halfLat / 2)).toFixed(6)),
-    lng: Number((cell.lng + o.dLngSign * (halfLng / 2)).toFixed(6)),
-    dLat: halfLat,
-    dLng: halfLng,
-    depth: (cell.depth || 0) + 1
-  }));
-}
-
-async function fetchInventoryAtPoint(cell, whisky) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
-
+function parseMcpResponseBody(rawText) {
+  const trimmed = String(rawText || "").trim();
+  if (!trimmed) return {};
   try {
-    const res = await fetch(DEFAULT_API_URL, {
+    return JSON.parse(trimmed);
+  } catch (_) {
+    const lines = trimmed.split(/\r?\n/);
+    let lastParsed = null;
+    for (const line of lines) {
+      if (line.startsWith("data:")) {
+        const jsonPart = line.slice(5).trim();
+        if (!jsonPart || jsonPart === "[DONE]") continue;
+        try {
+          lastParsed = JSON.parse(jsonPart);
+        } catch (_) {}
+      }
+    }
+    if (lastParsed) return lastParsed;
+    throw new Error(`응답 JSON 파싱 실패: ${trimmed.slice(0, 160)}`);
+  }
+}
+
+function unwrapToolPayload(rpcBody) {
+  if (!rpcBody || typeof rpcBody !== "object") return {};
+  if (rpcBody.error) {
+    throw new Error(rpcBody.error.message || JSON.stringify(rpcBody.error));
+  }
+  const result = rpcBody.result !== undefined ? rpcBody.result : rpcBody;
+  if (result && result.isError) {
+    let errMsg = result.message || "MCP 도구 실행 오류";
+    if (Array.isArray(result.content)) {
+      const tBlock = result.content.find((b) => b && b.type === "text" && typeof b.text === "string");
+      if (tBlock && tBlock.text.trim()) errMsg = tBlock.text.trim();
+    }
+    throw new Error(errMsg);
+  }
+  if (result && result.structuredContent && typeof result.structuredContent === "object") {
+    return result.structuredContent;
+  }
+  if (result && Array.isArray(result.content)) {
+    for (const block of result.content) {
+      if (block && block.type === "text" && typeof block.text === "string") {
+        const firstText = block.text;
+        if (/^MCP error\b/i.test(firstText.trim())) {
+          throw new Error(firstText.trim());
+        }
+        try {
+          return JSON.parse(firstText);
+        } catch (_) {
+          return { rawText: firstText };
+        }
+      }
+    }
+  }
+  return result && typeof result === "object" ? result : {};
+}
+
+class McpClient {
+  constructor(endpoint) {
+    this.endpoint = endpoint;
+    this.sessionId = null;
+    this.reqId = 1;
+    this.toolSchemas = {};
+    this.blockedInvKeys = [];
+    this.maxStoreLimit = MAX_STORE_LIMIT;
+  }
+
+  async rpc(method, params = {}) {
+    const id = this.reqId++;
+    const headers = {
+      "Content-Type": "application/json",
+      Accept: "application/json, text/event-stream"
+    };
+    if (this.sessionId) {
+      headers["mcp-session-id"] = this.sessionId;
+    }
+
+    const resp = await fetch(this.endpoint, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Accept: "application/json"
-      },
-      body: JSON.stringify({
-        lat: cell.lat,
-        lng: cell.lng,
-        radiusKm: GRID_SPACING_KM / 2,
-        storeLimit: STORE_LIMIT,
-        whiskyCode: whisky.code,
-        whiskyName: whisky.name,
-        keywords: whisky.keywords,
-        regionHint: `${cell.region} ${cell.label}`
-      }),
-      signal: controller.signal
+      headers,
+      body: JSON.stringify({ jsonrpc: "2.0", id, method, params })
     });
 
-    if (!res.ok) {
-      return { stores: [], saturated: false, error: `HTTP ${res.status}` };
+    const sid = resp.headers.get("mcp-session-id") || resp.headers.get("Mcp-Session-Id");
+    if (sid) this.sessionId = sid;
+
+    const text = await resp.text();
+    if (!resp.ok) {
+      throw new Error(`HTTP ${resp.status}: ${text.slice(0, 180)}`);
     }
-
-    const data = await res.json();
-    const rawList = Array.isArray(data)
-      ? data
-      : Array.isArray(data?.stores)
-      ? data.stores
-      : Array.isArray(data?.items)
-      ? data.items
-      : Array.isArray(data?.branches)
-      ? data.branches
-      : Array.isArray(data?.data?.stores)
-      ? data.data.stores
-      : [];
-
-    const saturated = rawList.length >= STORE_LIMIT;
-
-    const stores = rawList
-      .map((item) => {
-        const qty = parseQty(
-          item?.qty ?? item?.quantity ?? item?.stock ?? item?.stockQty ?? item?.count ?? item?.inStock
-        );
-        const storeName = String(
-          item?.storeName ?? item?.storeNm ?? item?.branchName ?? item?.name ?? ""
-        ).trim();
-        const address = String(
-          item?.address ?? item?.roadAddr ?? item?.lotAddr ?? item?.addr ?? ""
-        ).trim();
-        const lat = Number(item?.lat ?? item?.y ?? cell.lat);
-        const lng = Number(item?.lng ?? item?.x ?? cell.lng);
-        const storeId = String(
-          item?.storeId ?? item?.storeCd ?? item?.id ?? `${storeName}__${address}`
-        ).trim();
-
-        return {
-          storeId,
-          storeName,
-          address,
-          region: item?.region || cell.region,
-          zone: item?.zone || cell.zone,
-          lat: Number.isFinite(lat) ? lat : cell.lat,
-          lng: Number.isFinite(lng) ? lng : cell.lng,
-          qty
-        };
-      })
-      .filter((s) => s.storeName && s.qty > 0);
-
-    return { stores, saturated, error: null };
-  } catch (err) {
-    return {
-      stores: [],
-      saturated: false,
-      error: err?.name === "AbortError" ? "TIMEOUT" : String(err?.message || err)
-    };
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function runPool(tasks, concurrency = CONCURRENCY) {
-  const results = [];
-  let cursor = 0;
-
-  async function worker() {
-    while (cursor < tasks.length) {
-      const idx = cursor++;
-      results[idx] = await tasks[idx]();
-    }
+    return parseMcpResponseBody(text);
   }
 
-  const workers = Array.from({ length: Math.min(concurrency, tasks.length) }, () => worker());
-  await Promise.all(workers);
-  return results;
-}
+  async connect(force = false) {
+    if (this.sessionId && !force) return;
+    const initRes = await this.rpc("initialize", {
+      protocolVersion: "2024-11-05",
+      capabilities: {},
+      clientInfo: { name: "whisky-radar-v11-scanner", version: "11.0.0" }
+    });
+    if (initRes.error) {
+      throw new Error(initRes.error.message || "MCP 초기화 실패");
+    }
 
-async function main() {
-  const startedAt = new Date();
-  const seedCells = build2KmSeedCells();
-  const storeMap = new Map();
-  let saturatedSplits = 0;
-  let scannedTasks = 0;
-  let errorCount = 0;
+    try {
+      await fetch(this.endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Accept: "application/json, text/event-stream",
+          ...(this.sessionId ? { "mcp-session-id": this.sessionId } : {})
+        },
+        body: JSON.stringify({ jsonrpc: "2.0", method: "notifications/initialized" })
+      });
+    } catch (_) {}
 
-  console.log(
-    `[INIT] 초정밀 ${GRID_SPACING_KM}km 격자 ${seedCells.length}개 생성 완료 (위스키 ${WHISKY_TARGETS.length}종, 포화 시 최대 ${MAX_SPLIT_DEPTH}차 4분할)`
-  );
+    try {
+      const listRes = await this.rpc("tools/list", {});
+      const tools = listRes?.result?.tools || listRes?.tools || [];
+      if (Array.isArray(tools)) {
+        this.toolSchemas = {};
+        for (const t of tools) {
+          if (t && t.name) this.toolSchemas[t.name] = t.inputSchema || {};
+        }
+      }
+    } catch (_) {}
+  }
 
-  const queue = seedCells.map((c) => ({ ...c, depth: 0 }));
-  const visitedKeys = new Set();
+  async callTool(toolName, rawArgs = {}, retries = 1) {
+    const args = { ...(rawArgs || {}) };
+    if ("keyword" in args) {
+      args.keyword = buildSafeKeyword(args.keyword);
+    }
 
-  while (queue.length > 0) {
-    const batch = queue.splice(0, queue.length);
-    const tasks = [];
+    let lastErr = null;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        await this.connect(false);
+        const rpcRes = await this.rpc("tools/call", { name: toolName, arguments: args });
+        if (rpcRes.error && rpcRes.error.code === -32001) {
+          this.sessionId = null;
+          await this.connect(true);
+          throw new Error("세션 갱신 필요");
+        }
+        return unwrapToolPayload(rpcRes);
+      } catch (err) {
+        lastErr = err;
+        if (attempt < retries) await sleep(600 * (attempt + 1));
+      }
+    }
+    throw lastErr || new Error(`${toolName} 호출 실패`);
+  }
 
-    for (const cell of batch) {
-      const cellKey = `${cell.lat.toFixed(5)}_${cell.lng.toFixed(5)}_d${cell.depth}`;
-      if (visitedKeys.has(cellKey)) continue;
-      visitedKeys.add(cellKey);
+  buildCheckInventoryArgs(service, keyword, storeKeyword, itemCode, desiredLimit = 20, coords = null) {
+    const schemaProps = this.toolSchemas?.check_inventory?.properties || null;
+    const blocked = new Set(this.blockedInvKeys);
+    const safeKw = buildSafeKeyword(keyword);
+    const safeStoreKw = String(storeKeyword || "").trim();
+    const cappedLimit = Math.max(10, Math.min(desiredLimit || 20, this.maxStoreLimit || 20));
+    const hasCoords = Boolean(coords && Number.isFinite(Number(coords.lat)) && Number.isFinite(Number(coords.lng)));
 
-      for (const whisky of WHISKY_TARGETS) {
-        tasks.push(async () => {
-          scannedTasks += 1;
-          const res = await fetchInventoryAtPoint(cell, whisky);
+    const args = {};
+    let usedCoords = false;
 
-          if (res.error) {
-            errorCount += 1;
-          }
+    if (!schemaProps || Object.keys(schemaProps).length === 0) {
+      if (!blocked.has("service")) args.service = service || "gs25";
+      if (!blocked.has("keyword")) args.keyword = safeKw;
+      if (hasCoords && !blocked.has("lat") && !blocked.has("lng")) {
+        args.lat = Number(coords.lat);
+        args.lng = Number(coords.lng);
+        usedCoords = true;
+      } else if (hasCoords && !blocked.has("latitude") && !blocked.has("longitude")) {
+        args.latitude = Number(coords.lat);
+        args.longitude = Number(coords.lng);
+        usedCoords = true;
+      }
+      if (!usedCoords && safeStoreKw) {
+        if (!blocked.has("storeKeyword")) args.storeKeyword = safeStoreKw;
+        else if (!blocked.has("query")) args.query = safeStoreKw;
+      }
+      if (!blocked.has("storeLimit")) args.storeLimit = cappedLimit;
+      if (itemCode && !blocked.has("itemCode")) args.itemCode = String(itemCode).trim();
+      return args;
+    }
 
-          if (res.saturated && cell.depth < MAX_SPLIT_DEPTH) {
-            saturatedSplits += 1;
-            const children = splitCellIntoFour(cell);
-            queue.push(...children);
-          }
+    if ("service" in schemaProps && !blocked.has("service")) args.service = service || "gs25";
+    if ("keyword" in schemaProps && !blocked.has("keyword")) args.keyword = safeKw;
 
-          for (const st of res.stores) {
-            let entry = storeMap.get(st.storeId);
-            if (!entry) {
-              entry = {
-                id: st.storeId,
-                name: st.storeName,
-                address: st.address,
-                region: st.region,
-                zone: st.zone,
-                lat: st.lat,
-                lng: st.lng,
-                whiskies: {}
-              };
-              storeMap.set(st.storeId, entry);
-            }
-
-            const prevQty = entry.whiskies[whisky.name] || 0;
-            entry.whiskies[whisky.name] = Math.max(prevQty, st.qty);
-          }
-        });
+    if (hasCoords) {
+      if ("lat" in schemaProps && "lng" in schemaProps && !blocked.has("lat") && !blocked.has("lng")) {
+        args.lat = Number(coords.lat);
+        args.lng = Number(coords.lng);
+        usedCoords = true;
+      } else if ("latitude" in schemaProps && "longitude" in schemaProps && !blocked.has("latitude") && !blocked.has("longitude")) {
+        args.latitude = Number(coords.lat);
+        args.longitude = Number(coords.lng);
+        usedCoords = true;
       }
     }
 
-    await runPool(tasks, CONCURRENCY);
-    console.log(
-      `[GRID-2KM] 누적 조회 ${scannedTasks}건 | 포화 4분할 ${saturatedSplits}회 | 분할 대기 ${queue.length}개 | 탐지 매장 ${storeMap.size}곳`
-    );
+    if (!usedCoords && safeStoreKw) {
+      if ("storeKeyword" in schemaProps && !blocked.has("storeKeyword")) args.storeKeyword = safeStoreKw;
+      else if ("query" in schemaProps && !blocked.has("query")) args.query = safeStoreKw;
+      else if ("location" in schemaProps && !blocked.has("location")) args.location = safeStoreKw;
+    }
+
+    if ("storeLimit" in schemaProps && !blocked.has("storeLimit")) {
+      const maxLim = Number(schemaProps.storeLimit?.maximum);
+      args.storeLimit = Number.isFinite(maxLim) && maxLim > 0 ? Math.min(cappedLimit, maxLim) : cappedLimit;
+    } else if ("limit" in schemaProps && !blocked.has("limit")) {
+      const maxLim = Number(schemaProps.limit?.maximum);
+      args.limit = Number.isFinite(maxLim) && maxLim > 0 ? Math.min(cappedLimit, maxLim) : cappedLimit;
+    }
+
+    if (itemCode && "itemCode" in schemaProps && !blocked.has("itemCode")) {
+      args.itemCode = String(itemCode).trim();
+    }
+
+    return args;
   }
 
-  const stores = Array.from(storeMap.values())
-    .map((s) => {
-      const totalQty = Object.values(s.whiskies).reduce((acc, n) => acc + n, 0);
-      const whiskyList = Object.entries(s.whiskies).map(([name, qty]) => ({ name, qty }));
-      return {
-        ...s,
-        totalQty,
-        whiskyList
-      };
-    })
-    .filter((s) => s.totalQty > 0)
-    .sort((a, b) => b.totalQty - a.totalQty);
-
-  const totalBottles = stores.reduce((sum, s) => sum + s.totalQty, 0);
-  const finishedAt = new Date();
-
-  const snapshot = {
-    generatedAt: finishedAt.toISOString(),
-    startedAt: startedAt.toISOString(),
-    scanMode: "ULTRA_2KM_SATURATED_4SPLIT",
-    gridSpacingKm: GRID_SPACING_KM,
-    storeLimit: STORE_LIMIT,
-    maxSplitDepth: MAX_SPLIT_DEPTH,
-    stats: {
-      seedCellCount: seedCells.length,
-      scannedTasks,
-      saturatedSplits,
-      errorCount,
-      storeCount: stores.length,
-      totalBottles
-    },
-    stores
-  };
-
-  const outPath = path.resolve(process.cwd(), "snapshot.json");
-  await fs.writeFile(outPath, JSON.stringify(snapshot, null, 2), "utf8");
-  console.log(
-    `[DONE] snapshot.json 저장 완료 (초기 2.0km 격자 ${seedCells.length}개, 포화 4분할 ${saturatedSplits}회, 매장 ${stores.length}곳, 총 ${totalBottles}병)`
-  );
-}
-
-main().catch((err) => {
-  console.error("[FATAL]", err);
-  process.exit(1);
-});
+  async checkInventorySmart(service, keyword, storeKeyword, itemCode, desiredLimit = 20, coords = null) {
+    let lastErr = null;
+    let currentLimit = Math.min(desiredLimit || 20, this.maxStoreLimit || 20);
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const args = this.buildCheckInventoryArgs(service, keyword, storeKeyword, itemCode, currentLimit, coords);
+      try {
+        const payload = await this.callTool("check_inventory", args, 1);
+        const usedLimit = Number(args.storeLimit ?? args.limit ?? currentLimit) || currentLimit;
+        return { payload, args, usedLimit };
+      } catch (err) {
+        lastErr = err;
+        const msg = String(err?.message || err || "");
+        if (/Unrecognized key/i.test(msg)) {
+          const matches = [...msg.matchAll(/"([^"]+)"/g)].map((m) => m[1]).filter(Boolean);
+          if
