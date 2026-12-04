@@ -2,11 +2,7 @@ name: Hourly Whisky Inventory Scan
 
 on:
 schedule:
-# 매시 정각(UTC 기준 = 한국시간 매시 정각) 자동 실행
 - cron: '0 * * * *'
-
-GitHub Actions 탭에서 언제든 수동으로 즉시 실행 가능
-
 workflow_dispatch:
 
 permissions:
