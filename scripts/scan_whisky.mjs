@@ -71,12 +71,6 @@ const REGIONS = [
 const WISHLIST = [
   { id: 'w_mac18', name: '디앤피)맥캘란쉐리18년700ML', keyword: '맥캘란쉐리18년', itemCode: '', targetPrice: 420000 },
   { id: 'w_mac110', name: '맥캘란셰리오크110프루프', keyword: '맥캘란셰리오크110프루프', itemCode: '', targetPrice: 380000 },
-  { id: 'w_jw_green', name: '조니워커 그린', keyword: '조니워커그린', itemCode: '5000267134710', targetPrice: 75000 },
-  { id: 'w_bal_glen', name: '발렌타인 글렌버기 12년', keyword: '발렌타인글렌버기', itemCode: '5000299628423', targetPrice: 65000 },
-  { id: 'w_glenl', name: '글렌리벳 12년', keyword: '글렌리벳', itemCode: '', targetPrice: 80000 },
-  { id: 'w_bal12', name: '발베니 12년', keyword: '발베니', itemCode: '', targetPrice: 105000 },
-  { id: 'w_hibiki', name: '히비키', keyword: '히비키', itemCode: '', targetPrice: 140000 },
-  { id: 'w_wt101', name: '와일드터키 101', keyword: '와일드터키101', itemCode: '', targetPrice: 55000 }
 ];
 
 const CUSTOM_PINS = ['김포하성점'];
