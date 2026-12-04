@@ -1,13 +1,15 @@
 {
-  "generatedAt": "2026-12-04T02:06:18.654Z",
-  "startedAt": "2026-12-04T02:06:18.451Z",
-  "scanMode": "GRID_SATURATED_4SPLIT",
+  "generatedAt": "2026-12-04T02:30:44.039Z",
+  "startedAt": "2026-12-04T02:30:42.176Z",
+  "scanMode": "ULTRA_2KM_SATURATED_4SPLIT",
+  "gridSpacingKm": 2,
   "storeLimit": 20,
   "maxSplitDepth": 2,
   "stats": {
-    "scannedTasks": 25,
+    "seedCellCount": 715,
+    "scannedTasks": 715,
     "saturatedSplits": 0,
-    "errorCount": 25,
+    "errorCount": 715,
     "storeCount": 0,
     "totalBottles": 0
   },
