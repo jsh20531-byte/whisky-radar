@@ -83,7 +83,14 @@ const REGIONS = [
 ];
 
 const DEFAULT_WISHLIST = [
+  { id: "w_mac18", name: "디앤피)맥캘란쉐리18년700ML", keyword: "맥캘란쉐리18년", itemCode: "", enabled: true, targetPrice: 420000 },
   { id: "w_mac110", name: "맥캘란셰리오크110프루프", keyword: "맥캘란셰리오크110프루프", itemCode: "", enabled: true, targetPrice: 380000 },
+  { id: "w_jw_green", name: "조니워커 그린", keyword: "조니워커그린", itemCode: "5000267134710", enabled: true, targetPrice: 75000 },
+  { id: "w_bal_glen", name: "발렌타인 글렌버기 12년", keyword: "발렌타인글렌버기", itemCode: "5000299628423", enabled: true, targetPrice: 65000 },
+  { id: "w_glenl", name: "글렌리벳 12년", keyword: "글렌리벳", itemCode: "", enabled: true, targetPrice: 80000 },
+  { id: "w_bal12", name: "발베니 12년", keyword: "발베니", itemCode: "", enabled: true, targetPrice: 105000 },
+  { id: "w_hibiki", name: "히비키", keyword: "히비키", itemCode: "", enabled: true, targetPrice: 140000 },
+  { id: "w_wt101", name: "와일드터키 101", keyword: "와일드터키101", itemCode: "", enabled: true, targetPrice: 55000 }
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -437,4 +444,306 @@ class McpClient {
         const msg = String(err?.message || err || "");
         if (/Unrecognized key/i.test(msg)) {
           const matches = [...msg.matchAll(/"([^"]+)"/g)].map((m) => m[1]).filter(Boolean);
-          if
+          if (matches.length > 0) {
+            for (const k of matches) {
+              if (!this.blockedInvKeys.includes(k)) this.blockedInvKeys.push(k);
+            }
+            continue;
+          }
+        }
+        const maxMatch = msg.match(/(?:less than or equal to|<=|maximum|최대)\s*(\d+)/i);
+        if (maxMatch && /limit/i.test(msg)) {
+          const parsedMax = parseInt(maxMatch[1], 10);
+          if (Number.isFinite(parsedMax) && parsedMax >= 5 && parsedMax < currentLimit) {
+            this.maxStoreLimit = parsedMax;
+            currentLimit = parsedMax;
+            continue;
+          }
+        }
+        if (/storeLimit|limit/i.test(msg) && currentLimit > 10) {
+          currentLimit = 10;
+          this.maxStoreLimit = currentLimit;
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw lastErr || new Error("check_inventory 호출 실패");
+  }
+}
+
+function extractProductArray(res) {
+  if (!res) return [];
+  if (Array.isArray(res)) return res;
+  const candidates = [
+    res.products, res.items, res.list, res.results, res.compareList,
+    res.data?.products, res.data?.items, res.data?.list,
+    res.result?.products, res.result?.items, res.standard?.products
+  ];
+  for (const list of candidates) {
+    if (Array.isArray(list) && list.length > 0) return list;
+  }
+  return [];
+}
+
+function extractProductName(item, fallback = "") {
+  if (!item || typeof item !== "object") return fallback;
+  for (const k of ["name", "productName", "itemName", "goodsName", "prdtNm", "title"]) {
+    if (typeof item[k] === "string" && item[k].trim()) return item[k].trim();
+  }
+  return fallback;
+}
+
+function extractStoresFromResponse(res) {
+  if (!res) return [];
+  if (Array.isArray(res)) return res;
+  if (typeof res !== "object") return [];
+  const candidates = [
+    res.inventory?.stores, res.inventory?.inStockStores, res.inventory?.items, res.inventory?.list,
+    res.stores, res.inStockStores, res.branches,
+    res.data?.stores, res.data?.inStockStores, res.data?.inventory?.stores, res.data?.list,
+    res.result?.stores, res.result?.inventory?.stores, res.result?.list,
+    res.items, res.list
+  ];
+  for (const list of candidates) {
+    if (Array.isArray(list) && list.length > 0) return list;
+  }
+  return [];
+}
+
+function parseNumericQty(val) {
+  if (val === undefined || val === null || val === "") return null;
+  if (typeof val === "number") return Number.isFinite(val) ? Math.round(val) : null;
+  if (typeof val === "boolean") return val ? 1 : 0;
+  if (typeof val === "string") {
+    const trimmed = val.trim();
+    if (!trimmed) return null;
+    const m = trimmed.match(/\d+/);
+    if (m) return parseInt(m[0], 10);
+    if (/재고\s*있음|보유|가능|in\s*stock/i.test(trimmed) && !/없음|품절|불가/i.test(trimmed)) return 1;
+    return 0;
+  }
+  if (typeof val === "object") {
+    for (const nk of ["realStockQuantity", "stockQuantity", "quantity", "qty", "count", "stock", "remainQty", "available"]) {
+      if (nk in val) {
+        const parsed = parseNumericQty(val[nk]);
+        if (parsed !== null) return parsed;
+      }
+    }
+  }
+  return null;
+}
+
+function extractStockQty(st) {
+  if (!st || typeof st !== "object") return 0;
+  const keys = [
+    "realStockQuantity", "stockQuantity", "realStockQty", "stockQty", "realStock",
+    "availableStock", "availableQty", "remainQty", "stock", "qty", "quantity", "count"
+  ];
+  for (const k of keys) {
+    if (k in st) {
+      const parsed = parseNumericQty(st[k]);
+      if (parsed !== null) return parsed;
+    }
+  }
+  if (st.inStock === true || st.hasStock === true || st.isStock === true) return 1;
+  return 0;
+}
+
+function isNameStrongMatch(wish, candidateName) {
+  const target = buildSafeKeyword(wish).toLowerCase().replace(/\s+/g, "");
+  const cand = cleanProductName(candidateName).toLowerCase().replace(/\s+/g, "");
+  if (!target || !cand) return false;
+  if (cand.includes(target) || target.includes(cand)) return true;
+  const targetNums = target.match(/\d+/g) || [];
+  const candNums = cand.match(/\d+/g) || [];
+  for (const n of targetNums) {
+    if (n.length >= 2 && !candNums.includes(n)) return false;
+  }
+  const words = buildSafeKeyword(wish).toLowerCase().split(/\s+/).filter((t) => t.length >= 2);
+  if (words.length === 0) return false;
+  const matched = words.filter((w) => cand.includes(w)).length;
+  return matched >= Math.ceil(words.length * 0.6);
+}
+
+function ingestIntoStoreMap(storeMap, payload, wish, point) {
+  const prodName = extractProductName(payload?.product, wish.name) || wish.name;
+  const stores = extractStoresFromResponse(payload);
+  let stockedCount = 0;
+
+  for (const st of stores) {
+    const qty = extractStockQty(st);
+    if (qty <= 0) continue;
+    stockedCount++;
+
+    const storeName = String(st.storeName || st.name || st.branchName || st.storeNm || st.shopName || "GS25 매장").trim();
+    const address = String(st.address || st.addr || st.roadAddress || st.roadAddr || st.jibunAddress || st.fullAddress || point.label || "").trim();
+    const rawCode = st.storeCode ?? st.code ?? st.storeId ?? st.branchCode ?? st.id;
+    const code = rawCode !== undefined && rawCode !== null && String(rawCode).trim() !== ""
+      ? String(rawCode).trim()
+      : `${storeName}_${address}`;
+
+    const props = Array.isArray(st.propertyNames) ? st.propertyNames : [];
+    const isLiquorSpecial = props.some((p) => String(p).includes("양주") || String(p).includes("와인특화"));
+    const hasWine25 = props.some((p) => String(p).includes("와인25"));
+    const coordsInfo = extractStoreCoords(st, point);
+
+    if (!storeMap[code]) {
+      storeMap[code] = {
+        storeCode: code,
+        storeName,
+        address,
+        phone: String(st.phone || st.tel || st.phoneNumber || "").trim(),
+        lat: coordsInfo.lat,
+        lng: coordsInfo.lng,
+        isApproxCoord: coordsInfo.isApprox,
+        isLiquorSpecial,
+        hasWine25,
+        regionId: detectRegionId(`${address} ${point.label}`, point.regionId),
+        items: {}
+      };
+    } else {
+      if (!coordsInfo.isApprox && coordsInfo.lat !== null && coordsInfo.lng !== null) {
+        storeMap[code].lat = coordsInfo.lat;
+        storeMap[code].lng = coordsInfo.lng;
+        storeMap[code].isApproxCoord = false;
+      } else if ((storeMap[code].lat === null || storeMap[code].lat === undefined) && coordsInfo.lat !== null) {
+        storeMap[code].lat = coordsInfo.lat;
+        storeMap[code].lng = coordsInfo.lng;
+        storeMap[code].isApproxCoord = coordsInfo.isApprox;
+      }
+      if (isLiquorSpecial) storeMap[code].isLiquorSpecial = true;
+      if (hasWine25) storeMap[code].hasWine25 = true;
+    }
+
+    const existing = storeMap[code].items[wish.id];
+    const mergedQty = existing ? Math.max(Number(existing.qty) || 0, qty) : qty;
+
+    storeMap[code].items[wish.id] = {
+      wishId: wish.id,
+      wishName: wish.name,
+      productName: prodName,
+      qty: mergedQty,
+      targetPrice: wish.targetPrice
+    };
+  }
+
+  return stockedCount;
+}
+
+async function main() {
+  const startedAt = Date.now();
+  const mcp = new McpClient(MCP_ENDPOINT);
+  await mcp.connect(true);
+
+  const wishlist = DEFAULT_WISHLIST.filter((w) => w.enabled).map((w) => ({ ...w }));
+  for (const w of wishlist) {
+    if (!w.itemCode) {
+      try {
+        const res = await mcp.callTool("search_products", { service: "gs25", keyword: buildSafeKeyword(w), limit: 8 }, 0);
+        const items = extractProductArray(res);
+        const matched = items.find((it) => isNameStrongMatch(w, extractProductName(it, "")));
+        if (matched) {
+          const code = String(matched.itemCode || matched.code || matched.sku || "").trim();
+          if (code) w.itemCode = code;
+        }
+      } catch (_) {}
+      await sleep(150);
+    }
+  }
+
+  const points = [];
+  for (const region of REGIONS) {
+    points.push(...generateRegionGridPoints(region, GRID_STEP_KM));
+  }
+
+  const storeMap = {};
+  let totalSteps = 0;
+  let successPoints = 0;
+  let saturatedSplits = 0;
+  let failedPoints = 0;
+
+  for (const wish of wishlist) {
+    const kw = buildSafeKeyword(wish);
+    for (const point of points) {
+      totalSteps++;
+      const locationQuery = String(point.queryLocation || point.label || "서울").trim();
+      const coords = point.isGrid && Number.isFinite(point.lat) && Number.isFinite(point.lng)
+        ? { lat: point.lat, lng: point.lng }
+        : null;
+
+      try {
+        const { payload, args, usedLimit } = await mcp.checkInventorySmart(
+          "gs25",
+          kw,
+          locationQuery,
+          wish.itemCode,
+          MAX_STORE_LIMIT,
+          coords
+        );
+        successPoints++;
+        ingestIntoStoreMap(storeMap, payload, wish, point);
+
+        const stores = extractStoresFromResponse(payload);
+        const usedCoordParam = ("lat" in args) || ("latitude" in args);
+        if (usedCoordParam && coords && stores.length >= usedLimit && point.stepLat && point.stepLng) {
+          saturatedSplits++;
+          const qLat = point.stepLat * 0.25;
+          const qLng = point.stepLng * 0.25;
+          const subOffsets = [
+            { tag: "NW", lat: coords.lat + qLat, lng: coords.lng - qLng },
+            { tag: "NE", lat: coords.lat + qLat, lng: coords.lng + qLng },
+            { tag: "SW", lat: coords.lat - qLat, lng: coords.lng - qLng },
+            { tag: "SE", lat: coords.lat - qLat, lng: coords.lng + qLng }
+          ];
+          for (const sub of subOffsets) {
+            try {
+              const subCoords = { lat: Number(sub.lat.toFixed(5)), lng: Number(sub.lng.toFixed(5)) };
+              const subRes = await mcp.checkInventorySmart("gs25", kw, locationQuery, wish.itemCode, MAX_STORE_LIMIT, subCoords);
+              ingestIntoStoreMap(storeMap, subRes.payload, wish, { ...point, label: `${point.label} > ${sub.tag}` });
+            } catch (_) {}
+            await sleep(160);
+          }
+        }
+      } catch (err) {
+        failedPoints++;
+        console.warn(`[WARN] ${wish.name} @ ${point.label}: ${err?.message || err}`);
+      }
+
+      if (totalSteps % 50 === 0) {
+        console.log(
+          `[SCAN-2KM] 진행 ${totalSteps}건 | 성공 ${successPoints} | 포화4분할 ${saturatedSplits} | 실패 ${failedPoints} | 탐지매장 ${Object.keys(storeMap).length}`
+        );
+      }
+      await sleep(STEP_DELAY_MS);
+    }
+  }
+
+  const finishedAt = Date.now();
+  const snapshot = {
+    lastScanAt: finishedAt,
+    updatedAt: finishedAt,
+    generatedAt: new Date(finishedAt).toISOString(),
+    scanMode: "ULTRA_2KM_SATURATED_4SPLIT_MCP_SEQUENTIAL",
+    gridStepKm: GRID_STEP_KM,
+    stats: {
+      totalSteps,
+      successPoints,
+      saturatedSplits,
+      failedPoints,
+      storeCount: Object.keys(storeMap).length,
+      elapsedSec: Math.round((finishedAt - startedAt) / 1000)
+    },
+    storeMap
+  };
+
+  await fs.writeFile(path.resolve(process.cwd(), "snapshot.json"), JSON.stringify(snapshot, null, 2), "utf8");
+  console.log(
+    `[DONE] snapshot.json 저장 완료 (매장 ${Object.keys(storeMap).length}곳, 포화 4분할 ${saturatedSplits}회, 소요 ${snapshot.stats.elapsedSec}초)`
+  );
+}
+
+main().catch((err) => {
+  console.error("[FATAL]", err);
+  process.exit(1);
+});
