@@ -1,17 +1,300 @@
 {
-  "generatedAt": "2026-12-04T02:30:44.039Z",
-  "startedAt": "2026-12-04T02:30:42.176Z",
-  "scanMode": "ULTRA_2KM_SATURATED_4SPLIT",
-  "gridSpacingKm": 2,
-  "storeLimit": 20,
-  "maxSplitDepth": 2,
+  "lastScanAt": 1796353908059,
+  "updatedAt": 1796353908059,
+  "generatedAt": "2026-12-04T03:11:48.059Z",
+  "scanMode": "ULTRA_2KM_SATURATED_4SPLIT_MCP_SEQUENTIAL",
+  "gridStepKm": 2,
+  "regions": [
+    "seoul_se",
+    "seoul_sw",
+    "seoul_nw",
+    "seoul_ne",
+    "gimpo",
+    "ilsan",
+    "paju",
+    "incheon"
+  ],
   "stats": {
-    "seedCellCount": 715,
-    "scannedTasks": 715,
-    "saturatedSplits": 0,
-    "errorCount": 715,
-    "storeCount": 0,
-    "totalBottles": 0
+    "totalSteps": 544,
+    "successPoints": 544,
+    "saturatedSplits": 102,
+    "failedPoints": 0,
+    "storeCount": 13,
+    "elapsedSec": 547
   },
-  "stores": []
+  "storeMap": {
+    "V3F89": {
+      "storeCode": "V3F89",
+      "storeName": "역삼블루점",
+      "address": "서울 강남구 도곡로21길 18, 1층 (역삼동 796-26, 삼정빌딩)",
+      "phone": "025534645",
+      "lat": 37.49329331867134,
+      "lng": 127.038840415688,
+      "isApproxCoord": false,
+      "isLiquorSpecial": true,
+      "hasWine25": true,
+      "regionId": "seoul_se",
+      "items": {
+        "w_mac110": {
+          "wishId": "w_mac110",
+          "wishName": "맥캘란셰리오크110프루프",
+          "productName": "맥캘란셰리오크110프루프",
+          "qty": 1,
+          "targetPrice": 380000
+        }
+      }
+    },
+    "VI449": {
+      "storeCode": "VI449",
+      "storeName": "송파삼전점",
+      "address": "서울 송파구 백제고분로32길 32, 101(101호102동)  (삼전동 168-15, 석류빌라트)",
+      "phone": "024129724",
+      "lat": 37.49966218920889,
+      "lng": 127.09460551750254,
+      "isApproxCoord": false,
+      "isLiquorSpecial": true,
+      "hasWine25": true,
+      "regionId": "seoul_se",
+      "items": {
+        "w_mac110": {
+          "wishId": "w_mac110",
+          "wishName": "맥캘란셰리오크110프루프",
+          "productName": "맥캘란셰리오크110프루프",
+          "qty": 1,
+          "targetPrice": 380000
+        }
+      }
+    },
+    "VHN45": {
+      "storeCode": "VHN45",
+      "storeName": "자양한울점",
+      "address": "서울 광진구 뚝섬로36길 48-1(자양3동 497-10)",
+      "phone": "0809995425",
+      "lat": 37.53238080216336,
+      "lng": 127.07037106041992,
+      "isApproxCoord": false,
+      "isLiquorSpecial": true,
+      "hasWine25": true,
+      "regionId": "seoul_se",
+      "items": {
+        "w_mac110": {
+          "wishId": "w_mac110",
+          "wishName": "맥캘란셰리오크110프루프",
+          "productName": "맥캘란셰리오크110프루프",
+          "qty": 1,
+          "targetPrice": 380000
+        }
+      }
+    },
+    "V9B72": {
+      "storeCode": "V9B72",
+      "storeName": "NC이스트폴구의점",
+      "address": "서울 광진구 아차산로 402, 판매시설 1층 22호실 (자양동 680-63)",
+      "phone": "0809995425",
+      "lat": 37.53559601034951,
+      "lng": 127.08869545065599,
+      "isApproxCoord": false,
+      "isLiquorSpecial": true,
+      "hasWine25": true,
+      "regionId": "seoul_se",
+      "items": {
+        "w_mac110": {
+          "wishId": "w_mac110",
+          "wishName": "맥캘란셰리오크110프루프",
+          "productName": "맥캘란셰리오크110프루프",
+          "qty": 1,
+          "targetPrice": 380000
+        }
+      }
+    },
+    "VI971": {
+      "storeCode": "VI971",
+      "storeName": "신당제니스점",
+      "address": "서울 중구 다산로46길 17, 1동 112호 (흥인동 13-1, 두산위브더제니스)",
+      "phone": "0809995425",
+      "lat": 37.56698821827515,
+      "lng": 127.01667118841083,
+      "isApproxCoord": false,
+      "isLiquorSpecial": true,
+      "hasWine25": true,
+      "regionId": "seoul_se",
+      "items": {
+        "w_mac110": {
+          "wishId": "w_mac110",
+          "wishName": "맥캘란셰리오크110프루프",
+          "productName": "맥캘란셰리오크110프루프",
+          "qty": 1,
+          "targetPrice": 380000
+        }
+      }
+    },
+    "V8U46": {
+      "storeCode": "V8U46",
+      "storeName": "신림난우점",
+      "address": "서울 관악구 난우길 51, 1층 (신림동 585-82)",
+      "phone": "028655058",
+      "lat": 37.47709198245247,
+      "lng": 126.91678371216169,
+      "isApproxCoord": false,
+      "isLiquorSpecial": true,
+      "hasWine25": true,
+      "regionId": "seoul_sw",
+      "items": {
+        "w_mac110": {
+          "wishId": "w_mac110",
+          "wishName": "맥캘란셰리오크110프루프",
+          "productName": "맥캘란셰리오크110프루프",
+          "qty": 1,
+          "targetPrice": 380000
+        }
+      }
+    },
+    "V7Z77": {
+      "storeCode": "V7Z77",
+      "storeName": "관악까치점",
+      "address": "서울 관악구 행운길 21 (봉천동 1675-1)",
+      "phone": "",
+      "lat": 37.48008557357808,
+      "lng": 126.95917382383695,
+      "isApproxCoord": false,
+      "isLiquorSpecial": true,
+      "hasWine25": true,
+      "regionId": "seoul_sw",
+      "items": {
+        "w_mac110": {
+          "wishId": "w_mac110",
+          "wishName": "맥캘란셰리오크110프루프",
+          "productName": "맥캘란셰리오크110프루프",
+          "qty": 1,
+          "targetPrice": 380000
+        }
+      }
+    },
+    "VNU73": {
+      "storeCode": "VNU73",
+      "storeName": "마포웰스트림점",
+      "address": "서울 마포구 토정로 235, 1층 (신수동 431-3)",
+      "phone": "",
+      "lat": 37.54406845689463,
+      "lng": 126.93683064386892,
+      "isApproxCoord": false,
+      "isLiquorSpecial": false,
+      "hasWine25": true,
+      "regionId": "seoul_sw",
+      "items": {
+        "w_mac110": {
+          "wishId": "w_mac110",
+          "wishName": "맥캘란셰리오크110프루프",
+          "productName": "맥캘란셰리오크110프루프",
+          "qty": 1,
+          "targetPrice": 380000
+        }
+      }
+    },
+    "V2B69": {
+      "storeCode": "V2B69",
+      "storeName": "마곡LG사이언스점",
+      "address": "서울 강서구 마곡중앙10로 30, 지하1층 (마곡동 770-1, 엘지사이언스파크)",
+      "phone": "07052131660",
+      "lat": 37.563354470130065,
+      "lng": 126.83129011101875,
+      "isApproxCoord": false,
+      "isLiquorSpecial": true,
+      "hasWine25": false,
+      "regionId": "seoul_sw",
+      "items": {
+        "w_mac110": {
+          "wishId": "w_mac110",
+          "wishName": "맥캘란셰리오크110프루프",
+          "productName": "맥캘란셰리오크110프루프",
+          "qty": 1,
+          "targetPrice": 380000
+        }
+      }
+    },
+    "VFH52": {
+      "storeCode": "VFH52",
+      "storeName": "은평프리미엄점",
+      "address": "서울 은평구 진관3로 70, 822동 1층 108,109,110,111호 (진관동)",
+      "phone": "0809995425",
+      "lat": 37.64243469054608,
+      "lng": 126.9219481202036,
+      "isApproxCoord": false,
+      "isLiquorSpecial": true,
+      "hasWine25": true,
+      "regionId": "seoul_nw",
+      "items": {
+        "w_mac110": {
+          "wishId": "w_mac110",
+          "wishName": "맥캘란셰리오크110프루프",
+          "productName": "맥캘란셰리오크110프루프",
+          "qty": 1,
+          "targetPrice": 380000
+        }
+      }
+    },
+    "VFD44": {
+      "storeCode": "VFD44",
+      "storeName": "뉴식사자이점",
+      "address": "경기 고양시 일산동구 위시티4로 80, 상가-1동 109114호 (식사동 1487, 위시티일산자이1단지)",
+      "phone": "",
+      "lat": 37.682212552209116,
+      "lng": 126.81185757795478,
+      "isApproxCoord": false,
+      "isLiquorSpecial": true,
+      "hasWine25": true,
+      "regionId": "ilsan",
+      "items": {
+        "w_mac110": {
+          "wishId": "w_mac110",
+          "wishName": "맥캘란셰리오크110프루프",
+          "productName": "맥캘란셰리오크110프루프",
+          "qty": 1,
+          "targetPrice": 380000
+        }
+      }
+    },
+    "VK760": {
+      "storeCode": "VK760",
+      "storeName": "구월문화점",
+      "address": "인천 남동구 문화서로18번길 49, 1층(구월3동 1371-17)",
+      "phone": "0324212241",
+      "lat": 37.44680090646246,
+      "lng": 126.69882154800584,
+      "isApproxCoord": false,
+      "isLiquorSpecial": true,
+      "hasWine25": true,
+      "regionId": "incheon",
+      "items": {
+        "w_mac110": {
+          "wishId": "w_mac110",
+          "wishName": "맥캘란셰리오크110프루프",
+          "productName": "맥캘란셰리오크110프루프",
+          "qty": 1,
+          "targetPrice": 380000
+        }
+      }
+    },
+    "V7U49": {
+      "storeCode": "V7U49",
+      "storeName": "주안동경점",
+      "address": "인천 남구 주안서로 53(주안1동 272-1)",
+      "phone": "0328721612",
+      "lat": 37.4634617140282,
+      "lng": 126.6777569188805,
+      "isApproxCoord": false,
+      "isLiquorSpecial": true,
+      "hasWine25": true,
+      "regionId": "incheon",
+      "items": {
+        "w_mac110": {
+          "wishId": "w_mac110",
+          "wishName": "맥캘란셰리오크110프루프",
+          "productName": "맥캘란셰리오크110프루프",
+          "qty": 1,
+          "targetPrice": 380000
+        }
+      }
+    }
+  }
 }
