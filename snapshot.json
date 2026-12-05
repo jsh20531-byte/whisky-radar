@@ -1,7 +1,7 @@
 {
-  "lastScanAt": 1796496558925,
-  "updatedAt": 1796496558925,
-  "generatedAt": "2026-12-05T18:49:18.925Z",
+  "lastScanAt": 1796500527982,
+  "updatedAt": 1796500527982,
+  "generatedAt": "2026-12-05T19:55:27.982Z",
   "scanMode": "ULTRA_2KM_SATURATED_4SPLIT_MCP_SEQUENTIAL",
   "gridStepKm": 2,
   "regions": [
@@ -20,7 +20,7 @@
     "saturatedSplits": 0,
     "failedPoints": 544,
     "storeCount": 0,
-    "elapsedSec": 382
+    "elapsedSec": 372
   },
   "storeMap": {}
 }
